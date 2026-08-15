@@ -132,4 +132,7 @@ This project is licensed under the MIT License – see the [LICENSE](LICENSE) fi
 ---
 Enjoy safe and simple password management! 🔐
 
+# TODO
+- [ ] make the app online. so that one could log in and access their passwords.
+
 Made with ❤️ by Arad Pilevar Javid
