@@ -137,6 +137,7 @@ Enjoy safe and simple password management! 🔐
 - [ ] add User.currently I only have Service name and pass.
 - [ ] connect it to Firefox and chrome.
 - [ ] Manage saved passwords --> enable editing the user and pass and service name.
+- [ ] add an update mechanism.like AradPilevarJavid/snake-game.
 
 
 
