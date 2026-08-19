@@ -134,5 +134,11 @@ Enjoy safe and simple password management! 🔐
 
 # TODO
 - [ ] make the app online. so that one could log in and access their passwords.
+- [ ] add User.currently I only have Service name and pass.
+- [ ] connect it to Firefox and chrome.
+- [ ] Manage saved passwords --> enable editing the user and pass and service name.
+
+
+
 
 Made with ❤️ by Arad Pilevar Javid
