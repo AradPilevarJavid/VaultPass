@@ -169,18 +169,48 @@ class Vault:
         except (InvalidToken, json.JSONDecodeError, UnicodeDecodeError):
             return {}
 
-    def load_passwords(self):
+    def load_credentials(self):
         salt = self._get_file_salt()
-        return self._decrypt_passwords(salt)
+        passwords = self._decrypt_passwords(salt)
+        normalized = {}
+        for service, credential in passwords.items():
+            if isinstance(credential, str):
+                normalized[service] = {"username": "", "password": credential}
+            elif isinstance(credential, dict):
+                normalized[service] = {
+                    "username": str(credential.get("username", "")),
+                    "password": str(credential.get("password", "")),
+                }
+        return normalized
 
-    def save_password(self, service, password):
-        passwords = self.load_passwords()
-        passwords[service] = password
+    def load_passwords(self):
+        """Return the legacy service-to-password mapping."""
+        return {
+            service: credential["password"]
+            for service, credential in self.load_credentials().items()
+        }
+
+    def save_password(self, service, password, username=""):
+        passwords = self.load_credentials()
+        passwords[service] = {"username": username, "password": password}
         salt = self._get_file_salt()
         self._encrypt_passwords(passwords, salt)
 
+    def update_password(self, old_service, service, password, username=""):
+        passwords = self.load_credentials()
+        if old_service not in passwords:
+            return False
+        if service != old_service and service in passwords:
+            return False
+        if service != old_service:
+            del passwords[old_service]
+        passwords[service] = {"username": username, "password": password}
+        salt = self._get_file_salt()
+        self._encrypt_passwords(passwords, salt)
+        return True
+
     def delete_password(self, service):
-        passwords = self.load_passwords()
+        passwords = self.load_credentials()
         if service not in passwords:
             return False
         del passwords[service]

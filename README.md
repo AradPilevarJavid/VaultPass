@@ -14,7 +14,7 @@ It stores your passwords locally in an encrypted file, protected by a master pas
 - **Password generator** – Create strong, random passwords with customisable length and character sets.
 - **Strength meter** – Visual and numerical feedback on how strong a generated password is.
 - **Clipboard integration** – Copy passwords with one click (clears automatically on exit).
-- **Service management** – Add, delete, and search through your saved passwords.
+- **Account management** – Add, search, edit, copy, and delete saved account details.
 - **Cross‑platform** – Works on Windows, macOS and Linux (uses system‑appropriate directories).
 
 ## 🚀 Installation
@@ -53,7 +53,7 @@ chmod +x Password_Manager-x86_64.AppImage
 
 3. **Run the application**
    ```bash
-   python src/ui.py
+   python src/main.py
    ```
 
 > **Note**: On Linux you may need to install `xclip` or `xsel` for clipboard support (`sudo apt install xclip`).
@@ -66,15 +66,16 @@ Click **Create Vault** and choose a strong master password(at least 4 chars).
 
 ### Main menu
 After unlocking, you’ll see four options:
-- **Add Password** – Manually save a service + password pair.
-- **Manage Saved Passwords** – View, search, copy or delete entries.
+- **Add Password** – Manually save a service, username, and password.
+- **Manage Saved Passwords** – View, search, edit, copy, or delete entries.
 - **Generate Password** – personalize your random password.Configure length and character sets, then copy or save the result.
 - **Quit**
 
 ### Adding a password
 1. Enter the service name (e.g. “guilan.ac.ir”).
-2. Type or paste the password (hidden by default; click **Show** to view it).
-3. Press **Save**.
+2. Enter the username or email for the account (optional).
+3. Type or paste the password (hidden by default; click **Show** to view it).
+4. Press **Save**.
 
 ### Generating a password
 - Adjust the length with the slider (4–32 characters).
@@ -84,7 +85,8 @@ After unlocking, you’ll see four options:
 
 ### Managing saved passwords
 - Use the search bar to filter entries.
-- Select an entry and click **Delete** or **Copy**.
+- Select an entry to edit its service name, username, or password.
+- Click **Save Changes**, **Delete**, or **Copy Password**.
 - Scroll through the list with the mouse wheel or the scrollbar.
 
 ## 🔒 Security
@@ -114,7 +116,9 @@ The vault consists of two files:
 VaultPass/
 ├── src/
 │   ├── core.py       # encryption, storage, password generation, vault logic
-│   ├── ui.py         # pygame GUI (the whole application interface)
+│   ├── main.py       # GUI-only application entry point
+│   ├── ui.py         # pygame GUI implementation
+│   ├── __init__.py   # Python package marker
 ├── requirements.txt
 └── README.md
 ```
@@ -123,7 +127,10 @@ VaultPass/
 
 - Python 3.8 or higher
 - Dependencies listed in `requirements.txt`
+<<<<<<< HEAD
 
+=======
+>>>>>>> bf95d8c (added username and service name/enabled editing passwords)
 ## 📄 License
 
 This project is licensed under the MIT License – see the [LICENSE](LICENSE) file for details.

@@ -1,11 +1,10 @@
 import pygame
 import sys
 import pyperclip
-from core import (
-    Vault,
-    generate_passwd,
-    check_passwd_strength,
-)
+try:
+    from .core import Vault, generate_passwd, check_passwd_strength
+except ImportError:
+    from core import Vault, generate_passwd, check_passwd_strength
 
 pygame.init()
 
@@ -465,6 +464,12 @@ class SelectableList(ScrollableList):
     def __init__(self, x, y, w, h, item_height=40, body_font=FONT_BODY, mono_font=FONT_MONO):
         super().__init__(x, y, w, h, item_height, body_font, mono_font)
         self.selected_index = -1
+        self.subtitles = {}
+
+    def set_items(self, items, subtitles=None):
+        super().set_items(items)
+        self.subtitles = subtitles or {}
+        self.selected_index = -1
 
     def handle_event(self, event):
         super().handle_event(event)
@@ -497,8 +502,15 @@ class SelectableList(ScrollableList):
             else:
                 color = BG_DEEP if i % 2 == 0 else BG_CARD
             pygame.draw.rect(surface, color, row_rect)
-            txt = self.body_font.render(item, True, FG_WHITE)
-            surface.blit(txt, (self.rect.x + 15, y + (self.item_height - txt.get_height()) // 2))
+            subtitle = self.subtitles.get(item, "")
+            if subtitle:
+                txt = self.body_font.render(item, True, FG_WHITE)
+                sub = self.body_font.render(subtitle, True, FG_DIM)
+                surface.blit(txt, (self.rect.x + 15, y + 5))
+                surface.blit(sub, (self.rect.x + 15, y + self.item_height - sub.get_height() - 5))
+            else:
+                txt = self.body_font.render(item, True, FG_WHITE)
+                surface.blit(txt, (self.rect.x + 15, y + (self.item_height - txt.get_height()) // 2))
         surface.set_clip(old_clip)
         total_h = len(self.items) * self.item_height
         if total_h > self.rect.height:
@@ -546,6 +558,7 @@ class PasswordManagerApp:
         self.quit_btn = Button(0, 0, 240, 50, "Quit", color=RED, callback=self.quit, font=self.body_font)
 
         self.add_service = TextInput(0, 0, 320, 44, "Service name", font=self.body_font)
+        self.add_username = TextInput(0, 0, 320, 44, "Username or email", font=self.body_font)
         self.add_password = TextInput(0, 0, 320, 44, "Password", password=True, font=self.body_font)
         self.add_save = Button(0, 0, 140, 44, "Save", callback=self.do_add, font=self.body_font)
         self.add_back = Button(0, 0, 140, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
@@ -553,13 +566,22 @@ class PasswordManagerApp:
         self.add_show_pw_btn = Button(0, 0, 60, 44, "Show", color=BG_CARD, text_color=FG_WHITE,
                                       callback=self.toggle_add_password_visibility, font=self.body_font)
 
-        self.del_search = TextInput(0, 0, 400, 36, placeholder="Search service...", font=self.body_font)
-        self.del_list = SelectableList(0, 0, 400, 270, body_font=self.body_font, mono_font=self.mono_font)
+        self.del_search = TextInput(0, 0, 400, 36, placeholder="Search accounts...", font=self.body_font)
+        self.del_list = SelectableList(0, 0, 400, 270, item_height=56,
+                                       body_font=self.body_font, mono_font=self.mono_font)
+        self.edit_service = TextInput(0, 0, 320, 44, "Service name", font=self.body_font)
+        self.edit_username = TextInput(0, 0, 320, 44, "Username or email", font=self.body_font)
+        self.edit_password = TextInput(0, 0, 320, 44, "Password", password=True, font=self.body_font)
+        self.edit_save = Button(0, 0, 150, 44, "Save Changes", callback=self.do_update, font=self.body_font)
+        self.edit_show_pw_btn = Button(0, 0, 60, 44, "Show", color=BG_CARD, text_color=FG_WHITE,
+                                       callback=self.toggle_edit_password_visibility, font=self.body_font)
         self.del_confirm = Button(0, 0, 140, 44, "Delete", color=RED, callback=self.do_delete, font=self.body_font)
-        self.del_copy = Button(0, 0, 140, 44, "Copy", callback=self.do_copy_selected, font=self.body_font)
+        self.del_copy = Button(0, 0, 150, 44, "Copy Password", callback=self.do_copy_selected, font=self.body_font)
         self.del_back = Button(0, 0, 140, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
                                callback=lambda: self.goto("MAIN"), font=self.body_font)
         self.del_all_items = []
+        self.del_credentials = {}
+        self._selected_service = None
         self._del_last_query = ""
 
         self.slider = Slider(0, 0, 400, min_val=4, max_val=32, init_val=16)
@@ -622,7 +644,10 @@ class PasswordManagerApp:
         self.add_service.rect.topleft = (left_col, 180)
         self.add_service.rect.size = (320, 44)
 
-        self.add_password.rect.topleft = (left_col, self.add_service.rect.bottom + 20)
+        self.add_username.rect.topleft = (left_col, self.add_service.rect.bottom + 16)
+        self.add_username.rect.size = (320, 44)
+
+        self.add_password.rect.topleft = (left_col, self.add_username.rect.bottom + 16)
         self.add_password.rect.size = (320, 44)
 
         self.add_show_pw_btn.rect.midleft = (self.add_password.rect.right + 10, self.add_password.rect.centery)
@@ -634,21 +659,39 @@ class PasswordManagerApp:
         self.add_back.rect.topleft = (left_col + 160, self.add_password.rect.bottom + 30)
         self.add_back.rect.size = (140, 44)
 
-        self.del_search.rect.topleft = (margin, 150)
-        self.del_search.rect.size = (w - 2 * margin, 36)
+        manage_top = 140
+        manage_gap = 24
+        list_w = max(230, int((w - 2 * margin - manage_gap) * 0.38))
+        editor_x = margin + list_w + manage_gap
+        editor_w = w - margin - editor_x
+
+        self.del_search.rect.topleft = (margin, manage_top)
+        self.del_search.rect.size = (list_w, 36)
 
         list_top = self.del_search.rect.bottom + 10
-        list_height = h - list_top - 80
-        self.del_list.rect = pygame.Rect(margin, list_top, w - 2 * margin, list_height)
-        self.del_list.item_height = 40
+        list_height = h - list_top - 70
+        self.del_list.rect = pygame.Rect(margin, list_top, list_w, list_height)
+        self.del_list.item_height = 56
 
-        bw = 140
-        by = self.del_list.rect.bottom + 10
-        self.del_confirm.rect.size = (bw, 44)
-        self.del_confirm.rect.topleft = (margin, by)
-        self.del_copy.rect.size = (bw, 44)
-        self.del_copy.rect.topleft = (margin + bw + 15, by)
-        self.del_back.rect.size = (bw, 44)
+        field_w = max(220, editor_w - 20)
+        field_x = editor_x + 10
+        field_y = manage_top + 35
+        self.edit_service.rect = pygame.Rect(field_x, field_y, field_w, 44)
+        self.edit_username.rect = pygame.Rect(field_x, self.edit_service.rect.bottom + 14, field_w, 44)
+        self.edit_password.rect = pygame.Rect(
+            field_x, self.edit_username.rect.bottom + 14, max(140, field_w - 70), 44
+        )
+        self.edit_show_pw_btn.rect = pygame.Rect(
+            self.edit_password.rect.right + 10, self.edit_password.rect.y, 60, 44
+        )
+
+        action_y = self.edit_password.rect.bottom + 24
+        self.edit_save.rect = pygame.Rect(field_x, action_y, 150, 44)
+        self.del_copy.rect = pygame.Rect(field_x + 165, action_y, 150, 44)
+        self.del_confirm.rect = pygame.Rect(field_x, action_y + 58, 140, 44)
+
+        by = h - margin - 44
+        self.del_back.rect.size = (140, 44)
         self.del_back.rect.topright = (w - margin, by)
 
         y = 110
@@ -730,12 +773,14 @@ class PasswordManagerApp:
 
     def do_add(self):
         service = self.add_service.get_text().strip()
+        username = self.add_username.get_text().strip()
         password = self.add_password.get_text()
         if not service or not password:
-            self.set_message("Fill in both fields", RED)
+            self.set_message("Service and password are required", RED)
             return
-        self.vault.save_password(service, password)
+        self.vault.save_password(service, password, username)
         self.add_service.clear()
+        self.add_username.clear()
         self.add_password.clear()
         self.add_password.password = True
         self.add_show_pw_btn.text = "Show"
@@ -743,25 +788,84 @@ class PasswordManagerApp:
 
     def refresh_delete_list(self):
         try:
-            pwds = self.vault.load_passwords()
+            pwds = self.vault.load_credentials()
             self.del_all_items = list(pwds.keys())
+            self.del_credentials = pwds
         except Exception:
             self.del_all_items = []
+            self.del_credentials = {}
         self.del_search.clear()
+        self.clear_manage_editor()
         self._del_last_query = ""
         self._apply_del_filter()
 
     def _apply_del_filter(self):
         query = self.del_search.get_text().strip().lower()
         if query:
-            items = [s for s in self.del_all_items if query in s.lower()]
+            items = [
+                service for service in self.del_all_items
+                if query in service.lower()
+                or query in self.del_credentials.get(service, {}).get("username", "").lower()
+            ]
         else:
             items = list(self.del_all_items)
-        self.del_list.set_items(items)
-        self.del_list.selected_index = -1
+        subtitles = {
+            service: self.del_credentials.get(service, {}).get("username", "")
+            for service in items
+        }
+        self.del_list.set_items(items, subtitles)
+        self.clear_manage_editor()
+
+    def clear_manage_editor(self):
+        self._selected_service = None
+        self.edit_service.clear()
+        self.edit_username.clear()
+        self.edit_password.clear()
+        self.edit_password.password = True
+        self.edit_show_pw_btn.text = "Show"
+
+    def load_manage_editor(self, service):
+        credential = self.del_credentials.get(service)
+        if credential is None:
+            return
+        self._selected_service = service
+        self.edit_service.text = service
+        self.edit_username.text = credential.get("username", "")
+        self.edit_password.text = credential.get("password", "")
+        for field in (self.edit_service, self.edit_username, self.edit_password):
+            field.cursor = len(field.text)
+            field.active = False
+            field.sel_anchor = None
+        self.edit_password.password = True
+        self.edit_show_pw_btn.text = "Show"
+
+    def do_update(self):
+        if not self._selected_service:
+            self.set_message("Select an account to edit", YELLOW)
+            return
+        service = self.edit_service.get_text().strip()
+        username = self.edit_username.get_text().strip()
+        password = self.edit_password.get_text()
+        if not service or not password:
+            self.set_message("Service and password are required", RED)
+            return
+        if self.vault.update_password(
+            self._selected_service, service, password, username
+        ):
+            self.set_message(f"Updated '{service}'", GREEN)
+            self.refresh_delete_list()
+            self._select_managed_service(service)
+        else:
+            self.set_message("That service name already exists", RED)
+
+    def _select_managed_service(self, service):
+        if service not in self.del_list.items:
+            return
+        self.del_list.selected_index = self.del_list.items.index(service)
+        self.load_manage_editor(service)
 
     def do_delete(self):
-        service = self.del_list.get_selected_item()
+        service = self._selected_service
         if not service:
             self.set_message("Select a service from the list", YELLOW)
             return
@@ -772,17 +876,17 @@ class PasswordManagerApp:
             self.set_message("Error deleting service", RED)
 
     def do_copy_selected(self):
-        service = self.del_list.get_selected_item()
+        service = self._selected_service
         if not service:
             self.set_message("Select a service from the list", YELLOW)
             return
-        pwds = self.vault.load_passwords()
-        pwd = pwds.get(service)
-        if pwd is None:
+        pwds = self.vault.load_credentials()
+        credential = pwds.get(service)
+        if credential is None:
             self.set_message("Service not found", RED)
             return
         try:
-            pyperclip.copy(pwd)
+            pyperclip.copy(credential["password"])
             self.set_message(f"Copied password for '{service}'", GREEN)
         except pyperclip.PyperclipException:
             self.set_message("Clipboard unavailable", RED)
@@ -811,6 +915,7 @@ class PasswordManagerApp:
             return
         self.state = "ADD"
         self.add_service.clear()
+        self.add_username.clear()
         self.add_password.text = self.gen_display
         self.add_password.active = False
         self.add_password.password = True
@@ -819,6 +924,10 @@ class PasswordManagerApp:
     def toggle_add_password_visibility(self):
         self.add_password.toggle_password_visibility()
         self.add_show_pw_btn.text = "Hide" if not self.add_password.password else "Show"
+
+    def toggle_edit_password_visibility(self):
+        self.edit_password.toggle_password_visibility()
+        self.edit_show_pw_btn.text = "Hide" if not self.edit_password.password else "Show"
 
     def set_message(self, msg, color=FG_WHITE):
         self.message = msg
@@ -850,6 +959,7 @@ class PasswordManagerApp:
                         self.do_login() if self.state == "LOGIN" else self.do_setup()
                 elif self.state == "ADD":
                     self.add_service.handle_event(event)
+                    self.add_username.handle_event(event)
                     self.add_password.handle_event(event)
                 elif self.state == "DELETE":
                     self.del_search.handle_event(event)
@@ -857,6 +967,12 @@ class PasswordManagerApp:
                         self._del_last_query = self.del_search.get_text()
                         self._apply_del_filter()
                     self.del_list.handle_event(event)
+                    selected = self.del_list.get_selected_item()
+                    if selected and selected != self._selected_service:
+                        self.load_manage_editor(selected)
+                    self.edit_service.handle_event(event)
+                    self.edit_username.handle_event(event)
+                    self.edit_password.handle_event(event)
                 elif self.state == "GENERATE":
                     self.slider.handle_event(event)
                     for tog in self.gen_toggles.values():
@@ -868,8 +984,12 @@ class PasswordManagerApp:
             self.master_input.update()
             self.confirm_input.update()
             self.add_service.update()
+            self.add_username.update()
             self.add_password.update()
             self.del_search.update()
+            self.edit_service.update()
+            self.edit_username.update()
+            self.edit_password.update()
 
             if self.message_timer > 0:
                 self.message_timer -= 1
@@ -894,7 +1014,10 @@ class PasswordManagerApp:
         if self.state == "ADD":
             return [self.add_save, self.add_back, self.add_show_pw_btn]
         if self.state == "DELETE":
-            return [self.del_confirm, self.del_copy, self.del_back]
+            return [
+                self.edit_save, self.edit_show_pw_btn,
+                self.del_confirm, self.del_copy, self.del_back
+            ]
         if self.state == "GENERATE":
             return [self.gen_button, self.gen_copy, self.gen_save, self.gen_back]
         return []
@@ -939,6 +1062,7 @@ class PasswordManagerApp:
             self.draw_centered(self.screen, "Add New Password", self.heading_font, FG_WHITE,
                                (self.width // 2, 120))
             self.add_service.draw(self.screen)
+            self.add_username.draw(self.screen)
             self.add_password.draw(self.screen)
             self.add_show_pw_btn.draw(self.screen)
             self.add_save.draw(self.screen)
@@ -949,6 +1073,23 @@ class PasswordManagerApp:
                                (self.width // 2, 110))
             self.del_search.draw(self.screen)
             self.del_list.draw(self.screen)
+            editor_card = pygame.Rect(
+                self.edit_service.rect.x - 10,
+                self.del_search.rect.y,
+                self.width - margin - self.edit_service.rect.x + 10,
+                self.del_confirm.rect.bottom - self.del_search.rect.y + 16,
+            )
+            pygame.draw.rect(self.screen, BG_CARD, editor_card, border_radius=12)
+            edit_title = self.body_font.render(
+                "Account details" if self._selected_service else "Select an account to edit",
+                True, FG_WHITE if self._selected_service else FG_DIM
+            )
+            self.screen.blit(edit_title, (self.edit_service.rect.x, self.del_search.rect.y + 8))
+            self.edit_service.draw(self.screen)
+            self.edit_username.draw(self.screen)
+            self.edit_password.draw(self.screen)
+            self.edit_show_pw_btn.draw(self.screen)
+            self.edit_save.draw(self.screen)
             self.del_confirm.draw(self.screen)
             self.del_copy.draw(self.screen)
             self.del_back.draw(self.screen)
@@ -986,6 +1127,3 @@ class PasswordManagerApp:
 def run_gui(vault=None):
     app = PasswordManagerApp(vault)
     app.run()
-
-if __name__ == "__main__":
-    run_gui()
