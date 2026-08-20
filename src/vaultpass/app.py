@@ -7,6 +7,7 @@ import pyperclip
 from .passwords import check_passwd_strength, generate_passwd
 from .vault import Vault
 from .window_snap import ScreenRect, SDLMonitorProvider, WindowSnapManager
+from .updater import check_for_update, run_update_helper
 
 try:
     from pygame._sdl2 import Window as SDLWindow
@@ -1357,5 +1358,12 @@ class PasswordManagerApp:
 
 
 def run_gui(vault=None):
+    if any(arg == "--vaultpass-update-helper" for arg in sys.argv):
+        return
+    # In a frozen Windows build, download and stage a complete replacement
+    # before opening the UI.  The helper process waits for this process to
+    # exit, replaces the locked executable, and launches the new version.
+    if vault is None and check_for_update():
+        return
     app = PasswordManagerApp(vault)
     app.run()
