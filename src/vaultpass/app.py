@@ -839,10 +839,10 @@ class PasswordManagerApp:
             ]
         else:
             items = list(self.del_all_items)
-        subtitles = {
-            service: self.del_credentials.get(service, {}).get("username", "")
-            for service in items
-        }
+            subtitles = {
+                service: f"Username: {self.del_credentials.get(service, {}).get('username', '') or '(none)'}"
+                for service in items
+            }
         self.del_list.set_items(items, subtitles)
         self.clear_manage_editor()
 
