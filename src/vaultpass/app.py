@@ -768,7 +768,7 @@ class PasswordManagerApp:
                                           callback=lambda: self.goto("SETUP"), font=self.body_font)
 
         self.add_btn = Button(0, 0, 240, 50, "Add Password", callback=lambda: self.goto("ADD"), font=self.body_font)
-        self.del_btn = Button(0, 0, 240, 50, "Manage Saved Passwords", callback=lambda: self.goto("DELETE"),
+        self.del_btn = Button(0, 0, 240, 50, "Manage Passwords", callback=lambda: self.goto("DELETE"),
                               font=self.body_font)
         self.gen_btn = Button(0, 0, 240, 50, "Generate Password", callback=lambda: self.goto("GENERATE"),
                               font=self.body_font)
@@ -790,11 +790,11 @@ class PasswordManagerApp:
         self.edit_service = TextInput(0, 0, 320, 44, "Service name", font=self.body_font)
         self.edit_username = TextInput(0, 0, 320, 44, "Username", font=self.body_font)
         self.edit_password = TextInput(0, 0, 320, 44, "Password", password=True, font=self.body_font)
-        self.edit_save = Button(0, 0, 150, 44, "Save Changes", callback=self.do_update, font=self.body_font)
+        self.edit_save = Button(0, 0, 150, 44, "Save", callback=self.do_update, font=self.body_font)
         self.edit_show_pw_btn = Button(0, 0, 60, 44, "Show", color=BG_CARD, text_color=FG_WHITE,
                                        callback=self.toggle_edit_password_visibility, font=self.body_font)
         self.del_confirm = Button(0, 0, 140, 44, "Delete", color=RED, callback=self.do_delete, font=self.body_font)
-        self.del_copy = Button(0, 0, 150, 44, "Copy Password", callback=self.do_copy_selected, font=self.body_font)
+        self.del_copy = Button(0, 0, 150, 44, "Copy Pass", callback=self.do_copy_selected, font=self.body_font)
         self.del_back = Button(0, 0, 140, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
                                callback=lambda: self.goto("MAIN"), font=self.body_font)
         self.del_all_items = []
