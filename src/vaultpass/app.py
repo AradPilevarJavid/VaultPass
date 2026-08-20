@@ -557,8 +557,8 @@ class SelectableList(ScrollableList):
             if subtitle:
                 txt = self.body_font.render(item, True, FG_WHITE)
                 sub = self.body_font.render(subtitle, True, FG_DIM)
-                surface.blit(txt, (self.rect.x + 15, y + 5))
-                surface.blit(sub, (self.rect.x + 15, y + self.item_height - sub.get_height() - 5))
+                surface.blit(txt, (self.rect.x + 34, y + 5))
+                surface.blit(sub, (self.rect.x + 34, y + self.item_height - sub.get_height() - 5))
             else:
                 txt = self.body_font.render(item, True, FG_WHITE)
                 surface.blit(txt, (self.rect.x + 34, y + (self.item_height - txt.get_height()) // 2))
@@ -1040,7 +1040,7 @@ class PasswordManagerApp:
     def reorder_saved_passwords(self, order):
         try:
             self.vault.save_order(order)
-            self.del_all_items = list(order)
+            self.del_all_items = self.vault.load_order()
             self.set_message("Password order saved", GREEN)
         except Exception:  # noqa: BLE001 - keep drag-and-drop usable if persistence fails
             self.set_message("Could not save password order", RED)
@@ -1194,6 +1194,18 @@ class PasswordManagerApp:
         for field in self._focus_order():
             field.blur()
 
+    def _handle_escape(self):
+        back_buttons = {
+            "ADD": self.add_back,
+            "DELETE": self.del_back,
+            "GENERATE": self.gen_back,
+        }
+        button = back_buttons.get(self.state)
+        if button is not None and button.callback:
+            button.callback()
+            return
+        self._clear_focus()
+
     def _handle_main_menu_shortcut(self, event):
         if (
             self.state != "MAIN"
@@ -1233,7 +1245,7 @@ class PasswordManagerApp:
                     self._cycle_focus(reverse=bool(event.mod & pygame.KMOD_SHIFT))
                     continue
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                    self._clear_focus()
+                    self._handle_escape()
                     continue
                 if self._handle_main_menu_shortcut(event):
                     continue
