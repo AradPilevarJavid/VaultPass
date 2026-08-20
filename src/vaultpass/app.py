@@ -785,7 +785,8 @@ class PasswordManagerApp:
 
         self.del_search = TextInput(0, 0, 400, 36, placeholder="Search accounts...", font=self.body_font)
         self.del_list = SelectableList(0, 0, 400, 270, item_height=56,
-                                       body_font=self.body_font, mono_font=self.mono_font)
+                                       body_font=self.body_font, mono_font=self.mono_font,
+                                       on_reorder=self.reorder_saved_passwords)
         self.edit_service = TextInput(0, 0, 320, 44, "Service name", font=self.body_font)
         self.edit_username = TextInput(0, 0, 320, 44, "Username", font=self.body_font)
         self.edit_password = TextInput(0, 0, 320, 44, "Password", password=True, font=self.body_font)
@@ -1009,7 +1010,7 @@ class PasswordManagerApp:
     def refresh_delete_list(self):
         try:
             pwds = self.vault.load_credentials()
-            self.del_all_items = list(pwds.keys())
+            self.del_all_items = self.vault.load_order()
             self.del_credentials = pwds
         except Exception:  # noqa: BLE001 - keep the UI usable if vault data is unreadable
             self.del_all_items = []
@@ -1035,6 +1036,14 @@ class PasswordManagerApp:
             }
         self.del_list.set_items(items, subtitles)
         self.clear_manage_editor()
+
+    def reorder_saved_passwords(self, order):
+        try:
+            self.vault.save_order(order)
+            self.del_all_items = list(order)
+            self.set_message("Password order saved", GREEN)
+        except Exception:  # noqa: BLE001 - keep drag-and-drop usable if persistence fails
+            self.set_message("Could not save password order", RED)
 
     def clear_manage_editor(self):
         self._selected_service = None

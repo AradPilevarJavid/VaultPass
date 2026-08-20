@@ -134,6 +134,8 @@ class Vault:
     def load_credentials(self):
         salt = self._get_file_salt()
         passwords = self._decrypt_passwords(salt)
+        if isinstance(passwords, dict) and "credentials" in passwords:
+            passwords = passwords.get("credentials", {})
         normalized = {}
         for service, credential in passwords.items():
             if isinstance(credential, str):
@@ -145,6 +147,25 @@ class Vault:
                 }
         return normalized
 
+    def load_order(self):
+        """Return saved service order, falling back to credential insertion order."""
+        salt = self._get_file_salt()
+        payload = self._decrypt_passwords(salt)
+        credentials = payload.get("credentials", {}) if isinstance(payload, dict) else {}
+        if not credentials:
+            credentials = payload if isinstance(payload, dict) else {}
+        order = payload.get("order", []) if isinstance(payload, dict) else []
+        return [service for service in order if service in credentials] + [
+            service for service in credentials if service not in order
+        ]
+
+    def save_order(self, order):
+        credentials = self.load_credentials()
+        ordered = [service for service in order if service in credentials]
+        ordered.extend(service for service in credentials if service not in ordered)
+        salt = self._get_file_salt()
+        self._encrypt_passwords({"credentials": credentials, "order": ordered}, salt)
+
     def load_passwords(self):
         """Return the legacy service-to-password mapping."""
         return {
@@ -155,8 +176,11 @@ class Vault:
     def save_password(self, service, password, username=""):
         passwords = self.load_credentials()
         passwords[service] = {"username": username, "password": password}
+        order = self.load_order()
+        if service not in order:
+            order.append(service)
         salt = self._get_file_salt()
-        self._encrypt_passwords(passwords, salt)
+        self._encrypt_passwords({"credentials": passwords, "order": order}, salt)
 
     def update_password(self, old_service, service, password, username=""):
         passwords = self.load_credentials()
@@ -167,8 +191,13 @@ class Vault:
         if service != old_service:
             del passwords[old_service]
         passwords[service] = {"username": username, "password": password}
+        order = self.load_order()
+        if old_service in order:
+            order[order.index(old_service)] = service
+        elif service not in order:
+            order.append(service)
         salt = self._get_file_salt()
-        self._encrypt_passwords(passwords, salt)
+        self._encrypt_passwords({"credentials": passwords, "order": order}, salt)
         return True
 
     def delete_password(self, service):
@@ -176,6 +205,7 @@ class Vault:
         if service not in passwords:
             return False
         del passwords[service]
+        order = [item for item in self.load_order() if item != service]
         salt = self._get_file_salt()
-        self._encrypt_passwords(passwords, salt)
+        self._encrypt_passwords({"credentials": passwords, "order": order}, salt)
         return True
