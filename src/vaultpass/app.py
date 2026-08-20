@@ -1,10 +1,17 @@
 import sys
+import time
 
 import pygame
 import pyperclip
 
 from .passwords import check_passwd_strength, generate_passwd
 from .vault import Vault
+from .window_snap import ScreenRect, SDLMonitorProvider, WindowSnapManager
+
+try:
+    from pygame._sdl2 import Window as SDLWindow
+except ImportError:
+    SDLWindow = None
 
 pygame.init()
 
@@ -26,6 +33,10 @@ MIN_HEIGHT = 500
 FPS = 30
 MASTER_PASSWORD_MIN_LENGTH = 4
 MASTER_PASSWORD_MAX_LENGTH = 128
+SNAP_THRESHOLD = 36
+SNAP_SETTLE_DELAY = 0.14
+SNAP_HYSTERESIS = 12
+SNAP_EVENT_SUPPRESSION = 0.35
 
 
 def get_font(size, bold=False):
@@ -553,8 +564,158 @@ class PasswordManagerApp:
         self.message = ""
         self.message_timer = 0
         self.message_color = FG_WHITE
+        self._native_window = self._get_native_window()
+        self._monitor_provider = SDLMonitorProvider(pygame)
+        self._snap_manager = WindowSnapManager(
+            MIN_WIDTH,
+            MIN_HEIGHT,
+            threshold=SNAP_THRESHOLD,
+            settle_delay=SNAP_SETTLE_DELAY,
+            hysteresis=SNAP_HYSTERESIS,
+        )
+        self._snap_events_suppressed_until = 0.0
+        self._expected_snap_rect = None
 
         self.build_widgets()
+        self.layout()
+
+    def _get_native_window(self):
+        """Return Pygame's SDL2 window adapter when the backend supports it."""
+        if SDLWindow is None:
+            return None
+        try:
+            return SDLWindow.from_display_module()
+        except (AttributeError, pygame.error, TypeError):
+            return None
+
+    def _window_rect(self, event=None):
+        """Read the current window rectangle in virtual-desktop coordinates."""
+        if self._native_window is None:
+            return None
+        try:
+            if event is not None and hasattr(event, "x") and hasattr(event, "y"):
+                position = int(event.x), int(event.y)
+            else:
+                position = tuple(map(int, self._native_window.position))
+            width, height = map(int, self._native_window.size)
+        except (AttributeError, pygame.error, TypeError, ValueError):
+            return None
+        if width <= 0 or height <= 0:
+            return None
+        return ScreenRect(position[0], position[1], width, height)
+
+    def _active_monitor_index(self):
+        if self._native_window is None:
+            return None
+        try:
+            return int(self._native_window.display_index)
+        except (AttributeError, pygame.error, TypeError, ValueError):
+            return None
+
+    def _handle_window_moved(self, event):
+        """Collect native move events; snapping occurs after movement settles."""
+        now = time.monotonic()
+        if now < self._snap_events_suppressed_until:
+            return
+        self._expected_snap_rect = None
+
+        window_rect = self._window_rect(event)
+        if window_rect is None:
+            return
+        try:
+            monitors = self._monitor_provider.get_monitors()
+        except (AttributeError, OSError, pygame.error):
+            # Window movement must remain usable even if monitor discovery fails.
+            self._snap_manager.cancel_pending()
+            return
+        self._snap_manager.on_window_moved(
+            window_rect,
+            monitors,
+            preferred_monitor=self._active_monitor_index(),
+        )
+
+    def _apply_pending_snap(self):
+        if self._native_window is None:
+            self._snap_manager.cancel_pending()
+            return
+        target = self._snap_manager.poll()
+        if target is None:
+            return
+
+        old_rect = self._window_rect()
+        try:
+            # Resize first because some window managers adjust the position when
+            # constraining a newly sized window; setting position last produces
+            # a stable final edge alignment.
+            self._native_window.size = (target.rect.width, target.rect.height)
+            self._native_window.position = (target.rect.x, target.rect.y)
+
+            # SDL replaces the display Surface after a native resize.
+            current_surface = pygame.display.get_surface()
+            if current_surface is None:
+                raise pygame.error("display surface unavailable after snapping")
+            self.screen = current_surface
+            self.width, self.height = current_surface.get_size()
+            if (self.width, self.height) != (
+                target.rect.width,
+                target.rect.height,
+            ):
+                raise pygame.error("window manager rejected snap dimensions")
+            self.layout()
+            # Native setters emit WINDOWMOVED/WINDOWRESIZED on some platforms.
+            # Ignore that short synthetic burst to prevent cascading snaps.
+            self._expected_snap_rect = target.rect
+            self._snap_events_suppressed_until = (
+                time.monotonic() + SNAP_EVENT_SUPPRESSION
+            )
+        except (AttributeError, OSError, pygame.error, TypeError, ValueError):
+            self._snap_manager.release_latch()
+            self._expected_snap_rect = None
+            # Best-effort rollback prevents a failed native resize from leaving
+            # the application state and actual window bounds out of sync.
+            if old_rect is not None:
+                try:
+                    self._native_window.size = (old_rect.width, old_rect.height)
+                    self._native_window.position = (old_rect.x, old_rect.y)
+                except (AttributeError, OSError, pygame.error, TypeError, ValueError):
+                    pass
+            current_surface = pygame.display.get_surface()
+            if current_surface is not None:
+                self.screen = current_surface
+                self.width, self.height = current_surface.get_size()
+                self.layout()
+
+    def _handle_video_resize(self, event):
+        """Synchronize the UI after the compositor resizes the native window.
+
+        Pygame 2 updates the display Surface automatically for a resizable
+        window. Calling ``set_mode`` again here recreates the SDL window on some
+        Linux compositors, including KDE, which can discard KWin's snapped
+        position and recenter the window.
+        """
+        requested_size = int(event.w), int(event.h)
+        clamped_size = (
+            max(requested_size[0], MIN_WIDTH),
+            max(requested_size[1], MIN_HEIGHT),
+        )
+
+        if clamped_size != requested_size:
+            # Recreating the window is only necessary when enforcing the
+            # application's minimum dimensions.
+            self.screen = pygame.display.set_mode(
+                clamped_size, pygame.RESIZABLE
+            )
+            self._native_window = self._get_native_window()
+            self.width, self.height = clamped_size
+        else:
+            current_surface = pygame.display.get_surface()
+            if current_surface is None:
+                return
+            self.screen = current_surface
+            self.width, self.height = current_surface.get_size()
+
+        self._snap_manager.cancel_pending()
+        self._expected_snap_rect = None
         self.layout()
 
     def build_widgets(self):
@@ -1004,10 +1165,10 @@ class PasswordManagerApp:
                     self.running = False
 
                 elif event.type == pygame.VIDEORESIZE:
-                    self.width = max(event.w, MIN_WIDTH)
-                    self.height = max(event.h, MIN_HEIGHT)
-                    self.screen = pygame.display.set_mode((self.width, self.height), pygame.RESIZABLE)
-                    self.layout()
+                    self._handle_video_resize(event)
+
+                elif event.type == pygame.WINDOWMOVED:
+                    self._handle_window_moved(event)
 
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
                     self._cycle_focus(reverse=bool(event.mod & pygame.KMOD_SHIFT))
@@ -1049,6 +1210,8 @@ class PasswordManagerApp:
 
                 for btn in self._state_buttons():
                     btn.handle_event(event)
+
+            self._apply_pending_snap()
 
             self.master_input.update()
             self.confirm_input.update()
