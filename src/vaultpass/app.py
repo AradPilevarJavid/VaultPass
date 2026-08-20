@@ -491,10 +491,16 @@ class ScrollableList:
 
 
 class SelectableList(ScrollableList):
-    def __init__(self, x, y, w, h, item_height=40, body_font=FONT_BODY, mono_font=FONT_MONO):
+    def __init__(
+        self, x, y, w, h, item_height=40, body_font=FONT_BODY,
+        mono_font=FONT_MONO, on_reorder=None
+    ):
         super().__init__(x, y, w, h, item_height, body_font, mono_font)
         self.selected_index = -1
         self.subtitles = {}
+        self.on_reorder = on_reorder
+        self.drag_index = -1
+        self.dragging = False
 
     def set_items(self, items, subtitles=None):
         super().set_items(items)
@@ -503,15 +509,27 @@ class SelectableList(ScrollableList):
 
     def handle_event(self, event):
         super().handle_event(event)
-        if (
-            event.type == pygame.MOUSEBUTTONDOWN
-            and event.button == 1
-            and self.rect.collidepoint(event.pos)
-        ):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.rect.collidepoint(event.pos):
             rel_y = event.pos[1] - self.rect.y + self.scroll
             index = rel_y // self.item_height
             if 0 <= index < len(self.items):
                 self.selected_index = index
+                if event.pos[0] <= self.rect.x + 28:
+                    self.drag_index = index
+                    self.dragging = True
+        elif event.type == pygame.MOUSEMOTION and self.dragging:
+            rel_y = event.pos[1] - self.rect.y + self.scroll
+            target = max(0, min(len(self.items) - 1, rel_y // self.item_height))
+            if target != self.drag_index:
+                item = self.items.pop(self.drag_index)
+                self.items.insert(target, item)
+                self.selected_index = target
+                self.drag_index = target
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.dragging:
+            self.dragging = False
+            self.drag_index = -1
+            if self.on_reorder:
+                self.on_reorder(list(self.items))
 
     def get_selected_item(self):
         if 0 <= self.selected_index < len(self.items):
@@ -543,7 +561,15 @@ class SelectableList(ScrollableList):
                 surface.blit(sub, (self.rect.x + 15, y + self.item_height - sub.get_height() - 5))
             else:
                 txt = self.body_font.render(item, True, FG_WHITE)
-                surface.blit(txt, (self.rect.x + 15, y + (self.item_height - txt.get_height()) // 2))
+                surface.blit(txt, (self.rect.x + 34, y + (self.item_height - txt.get_height()) // 2))
+            handle_x = self.rect.x + 10
+            handle_y = y + self.item_height // 2
+            for offset in (-6, 0, 6):
+                pygame.draw.line(
+                    surface, FG_DIM,
+                    (handle_x, handle_y + offset),
+                    (handle_x + 10, handle_y + offset), 2
+                )
         surface.set_clip(old_clip)
         total_h = len(self.items) * self.item_height
         if total_h > self.rect.height:
@@ -579,6 +605,8 @@ class PasswordManagerApp:
 
         self.build_widgets()
         self.layout()
+        # Make the login form ready for immediate typing when the app opens.
+        self.master_input.focus()
 
     def _get_native_window(self):
         """Return Pygame's SDL2 window adapter when the backend supports it."""
@@ -1157,6 +1185,27 @@ class PasswordManagerApp:
         for field in self._focus_order():
             field.blur()
 
+    def _handle_main_menu_shortcut(self, event):
+        if (
+            self.state != "MAIN"
+            or event.type != pygame.KEYDOWN
+            or not (event.mod & pygame.KMOD_ALT)
+        ):
+            return False
+
+        shortcuts = {
+            pygame.K_a: self.add_btn,
+            pygame.K_m: self.del_btn,
+            pygame.K_g: self.gen_btn,
+            pygame.K_q: self.quit_btn,
+        }
+        button = shortcuts.get(event.key)
+        if button is None:
+            return False
+        if button.callback:
+            button.callback()
+        return True
+
     def run(self):
         while self.running:
             self.clock.tick(FPS)
@@ -1176,6 +1225,8 @@ class PasswordManagerApp:
                     continue
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     self._clear_focus()
+                    continue
+                if self._handle_main_menu_shortcut(event):
                     continue
 
                 if self.state in ("LOGIN", "SETUP"):
