@@ -137,6 +137,27 @@ VaultPass/
 
 =======
 >>>>>>> bf95d8c (added username and service name/enabled editing passwords)
+
+## Windows automatic updates
+
+Frozen Windows builds check the latest GitHub Release at startup. When a newer
+`VaultPass.exe` is available, VaultPass downloads the complete executable,
+validates its PE header and SHA-256 release digest, then starts a helper process.
+That helper waits for the current app to exit, atomically replaces the old
+executable, and launches the new version.
+
+To publish an update:
+
+1. Build with `passwordmanager.spec`; the output is `dist/VaultPass.exe`.
+2. Update `APP_VERSION` in `src/vaultpass/updater.py` to the release version
+   (for example, `1.1.0`) before building. `VAULTPASS_VERSION` can be used as
+   a runtime override for testing.
+3. Upload `VaultPass.exe` to a GitHub Release whose tag matches that version.
+   The release asset must expose GitHub's SHA-256 digest.
+
+Updates are enabled only for frozen Windows executables. Running from source,
+or running on Linux/macOS, does not contact the update service.
+
 ## 📄 License
 
 This project is licensed under the MIT License – see the [LICENSE](LICENSE) file for details.
