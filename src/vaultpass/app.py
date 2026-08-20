@@ -1025,13 +1025,15 @@ class PasswordManagerApp:
         if query:
             items = [
                 service for service in self.del_all_items
-                if query in service.lower()
+                if query in self.del_credentials.get(service, {}).get("service", service).lower()
                 or query in self.del_credentials.get(service, {}).get("username", "").lower()
             ]
         else:
             items = list(self.del_all_items)
             subtitles = {
-                service: f"Username: {self.del_credentials.get(service, {}).get('username', '') or '(none)'}"
+                service: (
+                    f"Username: {self.del_credentials.get(service, {}).get('username', '') or '(none)'}"
+                )
                 for service in items
             }
         self.del_list.set_items(items, subtitles)
@@ -1058,7 +1060,7 @@ class PasswordManagerApp:
         if credential is None:
             return
         self._selected_service = service
-        self.edit_service.text = service
+        self.edit_service.text = credential.get("service", service)
         self.edit_username.text = credential.get("username", "")
         self.edit_password.text = credential.get("password", "")
         for field in (self.edit_service, self.edit_username, self.edit_password):
@@ -1077,28 +1079,36 @@ class PasswordManagerApp:
             return
         if not self._selected_service:
             credentials = self.vault.load_credentials()
-            if service in credentials:
-                existing_username = credentials[service].get("username", "").strip()
-                if existing_username == username:
-                    self.set_message("That service and username already exist", RED)
-                else:
-                    self.set_message(
-                        "That service already exists; select it to edit", RED
-                    )
+            duplicate = any(
+                credential.get("service", key).strip() == service
+                and credential.get("username", "").strip() == username
+                for key, credential in credentials.items()
+            )
+            if duplicate:
+                self.set_message("That service and username already exist", RED)
                 return
             self.vault.save_password(service, password, username)
             self.set_message(f"Saved '{service}'", GREEN)
             self.refresh_delete_list()
-            self._select_managed_service(service)
+            saved_key = next(
+                (
+                    key for key, credential in self.del_credentials.items()
+                    if credential.get("service", key) == service
+                    and credential.get("username", "").strip() == username
+                ),
+                service,
+            )
+            self._select_managed_service(saved_key)
             return
-        if self.vault.update_password(
+        updated_key = self.vault.update_password(
             self._selected_service, service, password, username
-        ):
+        )
+        if updated_key:
             self.set_message(f"Updated '{service}'", GREEN)
             self.refresh_delete_list()
-            self._select_managed_service(service)
+            self._select_managed_service(updated_key)
         else:
-            self.set_message("That service name already exists", RED)
+            self.set_message("That service and username already exist", RED)
 
     def _select_managed_service(self, service):
         if service not in self.del_list.items:

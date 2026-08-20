@@ -142,6 +142,7 @@ class Vault:
                 normalized[service] = {"username": "", "password": credential}
             elif isinstance(credential, dict):
                 normalized[service] = {
+                    "service": str(credential.get("service", service)),
                     "username": str(credential.get("username", "")),
                     "password": str(credential.get("password", "")),
                 }
@@ -175,10 +176,22 @@ class Vault:
 
     def save_password(self, service, password, username=""):
         passwords = self.load_credentials()
-        passwords[service] = {"username": username, "password": password}
+        key = service
+        if key in passwords:
+            suffix = username or "no username"
+            key = f"{service} ({suffix})"
+            counter = 2
+            while key in passwords:
+                key = f"{service} ({suffix} {counter})"
+                counter += 1
+        passwords[key] = {
+            "service": service,
+            "username": username,
+            "password": password,
+        }
         order = self.load_order()
-        if service not in order:
-            order.append(service)
+        if key not in order:
+            order.append(key)
         salt = self._get_file_salt()
         self._encrypt_passwords({"credentials": passwords, "order": order}, salt)
 
@@ -186,19 +199,39 @@ class Vault:
         passwords = self.load_credentials()
         if old_service not in passwords:
             return False
-        if service != old_service and service in passwords:
-            return False
-        if service != old_service:
-            del passwords[old_service]
-        passwords[service] = {"username": username, "password": password}
+        for key, credential in passwords.items():
+            if key == old_service:
+                continue
+            if (
+                credential.get("service", key) == service
+                and credential.get("username", "").strip() == username
+            ):
+                return False
+        old_record = passwords.pop(old_service)
+        new_key = old_service
+        if service != old_record.get("service", old_service):
+            new_key = service
+        elif username != old_record.get("username", ""):
+            new_key = f"{service} ({username or 'no username'})"
+        while new_key in passwords:
+            new_key = f"{service} ({username or 'no username'})"
+            counter = 2
+            while new_key in passwords:
+                new_key = f"{service} ({username or 'no username'} {counter})"
+                counter += 1
+        passwords[new_key] = {
+            "service": service,
+            "username": username,
+            "password": password,
+        }
         order = self.load_order()
         if old_service in order:
-            order[order.index(old_service)] = service
-        elif service not in order:
-            order.append(service)
+            order[order.index(old_service)] = new_key
+        elif new_key not in order:
+            order.append(new_key)
         salt = self._get_file_salt()
         self._encrypt_passwords({"credentials": passwords, "order": order}, salt)
-        return True
+        return new_key
 
     def delete_password(self, service):
         passwords = self.load_credentials()
