@@ -1069,14 +1069,27 @@ class PasswordManagerApp:
         self.edit_show_pw_btn.text = "Show"
 
     def do_update(self):
-        if not self._selected_service:
-            self.set_message("Select an account to edit", YELLOW)
-            return
         service = self.edit_service.get_text().strip()
         username = self.edit_username.get_text().strip()
         password = self.edit_password.get_text()
         if not service or not password:
             self.set_message("Service and password are required", RED)
+            return
+        if not self._selected_service:
+            credentials = self.vault.load_credentials()
+            if service in credentials:
+                existing_username = credentials[service].get("username", "").strip()
+                if existing_username == username:
+                    self.set_message("That service and username already exist", RED)
+                else:
+                    self.set_message(
+                        "That service already exists; select it to edit", RED
+                    )
+                return
+            self.vault.save_password(service, password, username)
+            self.set_message(f"Saved '{service}'", GREEN)
+            self.refresh_delete_list()
+            self._select_managed_service(service)
             return
         if self.vault.update_password(
             self._selected_service, service, password, username
