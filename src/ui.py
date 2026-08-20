@@ -558,7 +558,7 @@ class PasswordManagerApp:
         self.quit_btn = Button(0, 0, 240, 50, "Quit", color=RED, callback=self.quit, font=self.body_font)
 
         self.add_service = TextInput(0, 0, 320, 44, "Service name", font=self.body_font)
-        self.add_username = TextInput(0, 0, 320, 44, "Username or email", font=self.body_font)
+        self.add_username = TextInput(0, 0, 320, 44, "Username", font=self.body_font)
         self.add_password = TextInput(0, 0, 320, 44, "Password", password=True, font=self.body_font)
         self.add_save = Button(0, 0, 140, 44, "Save", callback=self.do_add, font=self.body_font)
         self.add_back = Button(0, 0, 140, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
@@ -570,7 +570,7 @@ class PasswordManagerApp:
         self.del_list = SelectableList(0, 0, 400, 270, item_height=56,
                                        body_font=self.body_font, mono_font=self.mono_font)
         self.edit_service = TextInput(0, 0, 320, 44, "Service name", font=self.body_font)
-        self.edit_username = TextInput(0, 0, 320, 44, "Username or email", font=self.body_font)
+        self.edit_username = TextInput(0, 0, 320, 44, "Username", font=self.body_font)
         self.edit_password = TextInput(0, 0, 320, 44, "Password", password=True, font=self.body_font)
         self.edit_save = Button(0, 0, 150, 44, "Save Changes", callback=self.do_update, font=self.body_font)
         self.edit_show_pw_btn = Button(0, 0, 60, 44, "Show", color=BG_CARD, text_color=FG_WHITE,
