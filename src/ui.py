@@ -24,6 +24,8 @@ HEIGHT = 650
 MIN_WIDTH = 700
 MIN_HEIGHT = 500
 FPS = 30
+MASTER_PASSWORD_MIN_LENGTH = 4
+MASTER_PASSWORD_MAX_LENGTH = 128
 
 
 def get_font(size, bold=False):
@@ -42,7 +44,9 @@ FONT_MONO = pygame.font.SysFont("Consolas", 18) if sys.platform == "win32" else 
 
 
 class TextInput:
-    def __init__(self, x, y, w, h, placeholder="", password=False, font=FONT_BODY):
+    def __init__(
+        self, x, y, w, h, placeholder="", password=False, font=FONT_BODY, max_length=None
+    ):
         self.rect = pygame.Rect(x, y, w, h)
         self.text = ""
         self.placeholder = placeholder
@@ -53,6 +57,7 @@ class TextInput:
         self.cursor = 0
         self.sel_anchor = None
         self.font = font
+        self.max_length = max_length
 
     def _display_string(self):
         if self.password:
@@ -126,6 +131,9 @@ class TextInput:
                     pasted = ""
                 if pasted:
                     self._delete_selection()
+                    if self.max_length is not None:
+                        available = self.max_length - len(self.text)
+                        pasted = pasted[:max(0, available)]
                     self.text = self.text[:self.cursor] + pasted + self.text[self.cursor:]
                     self.cursor += len(pasted)
                     self.sel_anchor = None
@@ -161,8 +169,9 @@ class TextInput:
             else:
                 if event.unicode.isprintable() and event.unicode:
                     self._delete_selection()
-                    self.text = self.text[:self.cursor] + event.unicode + self.text[self.cursor:]
-                    self.cursor += 1
+                    if self.max_length is None or len(self.text) < self.max_length:
+                        self.text = self.text[:self.cursor] + event.unicode + self.text[self.cursor:]
+                        self.cursor += 1
                     self.sel_anchor = None
             self.cursor = max(0, min(self.cursor, len(self.text)))
             self._reset_blink()
@@ -218,6 +227,16 @@ class TextInput:
         self.text = ""
         self.active = False
         self.cursor = 0
+        self.sel_anchor = None
+
+    def focus(self):
+        self.active = True
+        self.cursor = len(self.text)
+        self.sel_anchor = None
+        self._reset_blink()
+
+    def blur(self):
+        self.active = False
         self.sel_anchor = None
 
     def toggle_password_visibility(self):
@@ -543,8 +562,14 @@ class PasswordManagerApp:
         self.small_font = FONT_SMALL
         self.mono_font = FONT_MONO
 
-        self.master_input = TextInput(0, 0, 300, 44, "Master Password", password=True, font=self.body_font)
-        self.confirm_input = TextInput(0, 0, 300, 44, "Confirm Password", password=True, font=self.body_font)
+        self.master_input = TextInput(
+            0, 0, 300, 44, "Master Password", password=True,
+            font=self.body_font, max_length=MASTER_PASSWORD_MAX_LENGTH
+        )
+        self.confirm_input = TextInput(
+            0, 0, 300, 44, "Confirm Password", password=True,
+            font=self.body_font, max_length=MASTER_PASSWORD_MAX_LENGTH
+        )
         self.login_btn = Button(0, 0, 150, 44, "Unlock", callback=self.do_login, font=self.body_font)
         self.setup_btn = Button(0, 0, 150, 44, "Create Vault", callback=self.do_setup, font=self.body_font)
         self.create_shortcut_btn = Button(0, 0, 150, 44, "Create Vault", color=BG_CARD, text_color=ACCENT_BLUE,
@@ -759,8 +784,11 @@ class PasswordManagerApp:
     def do_setup(self):
         pwd = self.master_input.get_text()
         confirm = self.confirm_input.get_text()
-        if len(pwd) < 4:
-            self.set_message("Password must be at least 4 characters", RED)
+        if len(pwd) < MASTER_PASSWORD_MIN_LENGTH:
+            self.set_message(
+                f"Master password must be at least {MASTER_PASSWORD_MIN_LENGTH} characters",
+                RED,
+            )
             return
         if pwd != confirm:
             self.set_message("Passwords do not match", RED)
@@ -937,6 +965,34 @@ class PasswordManagerApp:
     def quit(self):
         self.running = False
 
+    def _focus_order(self):
+        if self.state == "LOGIN":
+            return [self.master_input]
+        if self.state == "SETUP":
+            return [self.master_input, self.confirm_input]
+        if self.state == "ADD":
+            return [self.add_service, self.add_username, self.add_password]
+        if self.state == "DELETE":
+            return [self.del_search, self.edit_service, self.edit_username, self.edit_password]
+        return []
+
+    def _cycle_focus(self, reverse=False):
+        fields = self._focus_order()
+        if not fields:
+            return
+        active_index = next((i for i, field in enumerate(fields) if field.active), -1)
+        if active_index >= 0:
+            next_index = (active_index + (-1 if reverse else 1)) % len(fields)
+        else:
+            next_index = len(fields) - 1 if reverse else 0
+        for field in fields:
+            field.blur()
+        fields[next_index].focus()
+
+    def _clear_focus(self):
+        for field in self._focus_order():
+            field.blur()
+
     def run(self):
         while self.running:
             self.clock.tick(FPS)
@@ -951,6 +1007,13 @@ class PasswordManagerApp:
                     self.screen = pygame.display.set_mode((self.width, self.height), pygame.RESIZABLE)
                     self.layout()
 
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
+                    self._cycle_focus(reverse=bool(event.mod & pygame.KMOD_SHIFT))
+                    continue
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                    self._clear_focus()
+                    continue
+
                 if self.state in ("LOGIN", "SETUP"):
                     self.master_input.handle_event(event)
                     if self.state == "SETUP":
@@ -961,6 +1024,8 @@ class PasswordManagerApp:
                     self.add_service.handle_event(event)
                     self.add_username.handle_event(event)
                     self.add_password.handle_event(event)
+                    if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
+                        self.do_add()
                 elif self.state == "DELETE":
                     self.del_search.handle_event(event)
                     if self.del_search.get_text() != self._del_last_query:
@@ -973,6 +1038,8 @@ class PasswordManagerApp:
                     self.edit_service.handle_event(event)
                     self.edit_username.handle_event(event)
                     self.edit_password.handle_event(event)
+                    if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
+                        self.do_update()
                 elif self.state == "GENERATE":
                     self.slider.handle_event(event)
                     for tog in self.gen_toggles.values():

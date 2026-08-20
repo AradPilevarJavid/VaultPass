@@ -62,7 +62,7 @@ chmod +x Password_Manager-x86_64.AppImage
 
 ### First launch
 The first time you launch VaultPass no vault exists. 
-Click **Create Vault** and choose a strong master password(at least 4 chars).
+Click **Create Vault** and choose a strong master password (4–128 characters).
 
 ### Main menu
 After unlocking, you’ll see four options:
@@ -76,6 +76,12 @@ After unlocking, you’ll see four options:
 2. Enter the username or email for the account (optional).
 3. Type or paste the password (hidden by default; click **Show** to view it).
 4. Press **Save**.
+
+### Keyboard shortcuts
+- Press **Tab** to move to the next field.
+- Press **Shift+Tab** to move to the previous field.
+- Press **Enter** to submit the current form.
+- Press **Escape** to remove focus from the current fields.
 
 ### Generating a password
 - Adjust the length with the slider (4–32 characters).
