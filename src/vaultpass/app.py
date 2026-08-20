@@ -791,6 +791,10 @@ class PasswordManagerApp:
         self.edit_username = TextInput(0, 0, 320, 44, "Username", font=self.body_font)
         self.edit_password = TextInput(0, 0, 320, 44, "Password", password=True, font=self.body_font)
         self.edit_save = Button(0, 0, 150, 44, "Save", callback=self.do_update, font=self.body_font)
+        self.edit_save_new = Button(
+            0, 0, 150, 44, "Save New",
+            callback=self.do_save_new, font=self.body_font
+        )
         self.edit_show_pw_btn = Button(0, 0, 60, 44, "Show", color=BG_CARD, text_color=FG_WHITE,
                                        callback=self.toggle_edit_password_visibility, font=self.body_font)
         self.del_confirm = Button(0, 0, 140, 44, "Delete", color=RED, callback=self.do_delete, font=self.body_font)
@@ -905,8 +909,9 @@ class PasswordManagerApp:
 
         action_y = self.edit_password.rect.bottom + 24
         self.edit_save.rect = pygame.Rect(field_x, action_y, 150, 44)
-        self.del_copy.rect = pygame.Rect(field_x + 165, action_y, 150, 44)
-        self.del_confirm.rect = pygame.Rect(field_x, action_y + 58, 140, 44)
+        self.edit_save_new.rect = pygame.Rect(field_x + 165, action_y, 150, 44)
+        self.del_copy.rect = pygame.Rect(field_x, action_y + 58, 150, 44)
+        self.del_confirm.rect = pygame.Rect(field_x + 165, action_y + 58, 140, 44)
 
         by = h - margin - 44
         self.del_back.rect.size = (140, 44)
@@ -1110,6 +1115,35 @@ class PasswordManagerApp:
         else:
             self.set_message("That service and username already exist", RED)
 
+    def do_save_new(self):
+        service = self.edit_service.get_text().strip()
+        username = self.edit_username.get_text().strip()
+        password = self.edit_password.get_text()
+        if not service or not password:
+            self.set_message("Service and password are required", RED)
+            return
+        credentials = self.vault.load_credentials()
+        duplicate = any(
+            credential.get("service", key).strip() == service
+            and credential.get("username", "").strip() == username
+            for key, credential in credentials.items()
+        )
+        if duplicate:
+            self.set_message("That service and username already exist", RED)
+            return
+        self.vault.save_password(service, password, username)
+        self.set_message(f"Saved '{service}' as a new password", GREEN)
+        self.refresh_delete_list()
+        saved_key = next(
+            (
+                key for key, credential in self.del_credentials.items()
+                if credential.get("service", key) == service
+                and credential.get("username", "").strip() == username
+            ),
+            service,
+        )
+        self._select_managed_service(saved_key)
+
     def _select_managed_service(self, service):
         if service not in self.del_list.items:
             return
@@ -1139,7 +1173,11 @@ class PasswordManagerApp:
             return
         try:
             pyperclip.copy(credential["password"])
-            self.set_message(f"Copied password for '{service}'", GREEN)
+            username = credential.get("username", "").strip() or "(none)"
+            self.set_message(
+                f"Copied password for {service} service and {username} username",
+                GREEN,
+            )
         except pyperclip.PyperclipException:
             self.set_message("Clipboard unavailable", RED)
 
@@ -1344,7 +1382,7 @@ class PasswordManagerApp:
         if self.state == "DELETE":
             return [
                 self.edit_save, self.edit_show_pw_btn,
-                self.del_confirm, self.del_copy, self.del_back
+                self.edit_save_new, self.del_confirm, self.del_copy, self.del_back
             ]
         if self.state == "GENERATE":
             return [self.gen_button, self.gen_copy, self.gen_save, self.gen_back]
@@ -1418,6 +1456,7 @@ class PasswordManagerApp:
             self.edit_password.draw(self.screen)
             self.edit_show_pw_btn.draw(self.screen)
             self.edit_save.draw(self.screen)
+            self.edit_save_new.draw(self.screen)
             self.del_confirm.draw(self.screen)
             self.del_copy.draw(self.screen)
             self.del_back.draw(self.screen)
