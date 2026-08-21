@@ -39,6 +39,8 @@ SNAP_THRESHOLD = 36
 SNAP_SETTLE_DELAY = 0.14
 SNAP_HYSTERESIS = 12
 SNAP_EVENT_SUPPRESSION = 0.35
+FOOTER_TEXT = "© 2026 Arad Pilevar Javid — vaultpass.arad@gmail.com"
+FOOTER_COLOR = (125, 125, 145)
 
 
 def get_font(size, bold=False):
@@ -768,7 +770,6 @@ class PasswordManagerApp:
         self.create_shortcut_btn = Button(0, 0, 150, 44, "Create Vault", color=BG_CARD, text_color=ACCENT_BLUE,
                                           callback=lambda: self.goto("SETUP"), font=self.body_font)
 
-        self.add_btn = Button(0, 0, 240, 50, "Add Password", callback=lambda: self.goto("ADD"), font=self.body_font)
         self.del_btn = Button(0, 0, 240, 50, "Manage Passwords", callback=lambda: self.goto("DELETE"),
                               font=self.body_font)
         self.gen_btn = Button(0, 0, 240, 50, "Generate Password", callback=lambda: self.goto("GENERATE"),
@@ -857,7 +858,7 @@ class PasswordManagerApp:
         btn_w, btn_h = 240, 50
         start_y = 180
         spacing = 25
-        btns = [self.add_btn, self.del_btn, self.gen_btn, self.quit_btn]
+        btns = [self.del_btn, self.gen_btn, self.quit_btn]
         for i, btn in enumerate(btns):
             btn.rect.size = (btn_w, btn_h)
             btn.rect.centerx = cx
@@ -1277,7 +1278,6 @@ class PasswordManagerApp:
             return False
 
         shortcuts = {
-            pygame.K_a: self.add_btn,
             pygame.K_m: self.del_btn,
             pygame.K_g: self.gen_btn,
             pygame.K_q: self.quit_btn,
@@ -1377,7 +1377,7 @@ class PasswordManagerApp:
         if self.state == "SETUP":
             return [self.setup_btn]
         if self.state == "MAIN":
-            return [self.add_btn, self.del_btn, self.gen_btn, self.quit_btn]
+            return [self.del_btn, self.gen_btn, self.quit_btn]
         if self.state == "ADD":
             return [self.add_save, self.add_back, self.add_show_pw_btn]
         if self.state == "DELETE":
@@ -1422,7 +1422,7 @@ class PasswordManagerApp:
                 self.setup_btn.draw(self.screen)
 
         elif self.state == "MAIN":
-            for b in [self.add_btn, self.del_btn, self.gen_btn, self.quit_btn]:
+            for b in [self.del_btn, self.gen_btn, self.quit_btn]:
                 b.draw(self.screen)
 
         elif self.state == "ADD":
@@ -1490,6 +1490,10 @@ class PasswordManagerApp:
             bg_rect.inflate_ip(20, 10)
             pygame.draw.rect(self.screen, (0, 0, 0), bg_rect, border_radius=8)
             self.screen.blit(msg_surf, msg_surf.get_rect(center=self.status_pos))
+
+        footer = self.small_font.render(FOOTER_TEXT, True, FOOTER_COLOR)
+        footer_rect = footer.get_rect(center=(self.width // 2, self.height - 16))
+        self.screen.blit(footer, footer_rect)
 
 
 def run_gui(vault=None):

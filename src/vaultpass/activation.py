@@ -22,6 +22,7 @@ ACTIVATION_FILE = os.path.join(get_data_dir(), "activation.json")
 _ACTIVATION_SALT = b"VaultPass-install-auth-v1"
 _ACTIVATION_HASH = "53c25453295e95449a0ff1a32ce7a982094bea48b0faa4749d8be39f49a3ba55"
 _PBKDF2_ITERATIONS = 200_000
+_FOOTER_TEXT = "© 2026 Arad Pilevar Javid — vaultpass.arad@gmail.com"
 
 
 def _password_hash(password: str) -> str:
@@ -138,6 +139,11 @@ def run_activation_gate() -> bool:
         if message:
             error = small_font.render(message, True, red)
             screen.blit(error, error.get_rect(center=(screen.get_width() // 2, 295)))
+        footer = small_font.render(_FOOTER_TEXT, True, (125, 125, 145))
+        screen.blit(
+            footer,
+            footer.get_rect(center=(screen.get_width() // 2, screen.get_height() - 16)),
+        )
         pygame.display.flip()
 
     pygame.quit()
