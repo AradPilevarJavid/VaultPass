@@ -8,6 +8,7 @@ from .passwords import check_passwd_strength, generate_passwd
 from .vault import Vault
 from .window_snap import ScreenRect, SDLMonitorProvider, WindowSnapManager
 from .updater import check_for_update, run_update_helper
+from .activation import run_activation_gate, is_activated
 
 try:
     from pygame._sdl2 import Window as SDLWindow
@@ -1494,6 +1495,11 @@ class PasswordManagerApp:
 def run_gui(vault=None):
     if any(arg == "--vaultpass-update-helper" for arg in sys.argv):
         return
+    # Public/frozen EXE builds require a one-time activation.  The marker is
+    # stored in the per-user data directory and therefore survives updates.
+    if getattr(sys, "frozen", False) and not is_activated():
+        if not run_activation_gate():
+            return
     # In a frozen Windows build, download and stage a complete replacement
     # before opening the UI.  The helper process waits for this process to
     # exit, replaces the locked executable, and launches the new version.

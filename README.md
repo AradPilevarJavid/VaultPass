@@ -168,6 +168,34 @@ Enjoy safe and simple password management! 🔐
 - [ ] make the app online. so that one could log in and access their passwords.
 - [ ] connect it to Firefox and chrome.
 - [ ] add an update mechanism.like AradPilevarJavid/snake-game.
+```
+
+I'm gonna make it private. I also want to implement a complete auto updater mechanism. how can i do that if the repo is private.
+
+
+I would share the exe online. every one can download the exe but after the first download they have to authenticate to enter the app. maybe by entering a password I would give that password to people in navidmorgh.people outside of navidmorgh would have to fill out a google form for why they want to access the app.
+this way it could be public but people who haven't been authenticated can't reach it.
+
+also they would be able to choose to not have a master password at all
+
+maybe I should only make it possible to update
+I'm definitely adding an about section 
+I'm gonna stick to about section and a footer with only my email.should I make an email like aradpilevarjavid_vaultpass@gmail.com so that i wouldn't get spam emails?
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

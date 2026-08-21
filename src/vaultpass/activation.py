@@ -1,0 +1,147 @@
+"""One-time distribution activation for frozen VaultPass builds.
+
+This is intentionally a lightweight deterrent for publicly shared executables.
+The activation record lives in the per-user data directory, so replacing the
+EXE during an update does not require activation again.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import tempfile
+
+import pygame
+
+from .vault import get_data_dir
+
+ACTIVATION_FILE = os.path.join(get_data_dir(), "activation.json")
+_ACTIVATION_SALT = b"VaultPass-install-auth-v1"
+_ACTIVATION_HASH = "53c25453295e95449a0ff1a32ce7a982094bea48b0faa4749d8be39f49a3ba55"
+_PBKDF2_ITERATIONS = 200_000
+
+
+def _password_hash(password: str) -> str:
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        _ACTIVATION_SALT,
+        _PBKDF2_ITERATIONS,
+    ).hex()
+
+
+def is_activated(path: str | os.PathLike[str] = ACTIVATION_FILE) -> bool:
+    try:
+        with Path(path).open(encoding="utf-8") as marker:
+            payload = json.load(marker)
+        return hmac.compare_digest(str(payload.get("status", "")), "activated")
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+
+
+def activate(password: str, path: str | os.PathLike[str] = ACTIVATION_FILE) -> bool:
+    if not hmac.compare_digest(_password_hash(password), _ACTIVATION_HASH):
+        return False
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=target.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as marker:
+            json.dump({"status": "activated", "version": 1}, marker)
+            marker.flush()
+            os.fsync(marker.fileno())
+        os.replace(temporary, target)
+    except OSError:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        return False
+    return True
+
+
+def run_activation_gate() -> bool:
+    """Show the activation window and return True once activation succeeds."""
+    if is_activated():
+        return True
+
+    pygame.init()
+    screen = pygame.display.set_mode((620, 360), pygame.RESIZABLE)
+    pygame.display.set_caption("VaultPass Activation")
+    clock = pygame.time.Clock()
+    font_name = "Segoe UI" if os.name == "nt" else "Arial"
+    try:
+        title_font = pygame.font.SysFont(font_name, 30, bold=True)
+        body_font = pygame.font.SysFont(font_name, 18)
+        small_font = pygame.font.SysFont(font_name, 15)
+    except Exception:
+        title_font = pygame.font.Font(None, 30)
+        body_font = pygame.font.Font(None, 18)
+        small_font = pygame.font.Font(None, 15)
+
+    background = (24, 24, 38)
+    card = (36, 36, 54)
+    white = (230, 230, 240)
+    dim = (140, 140, 160)
+    blue = (100, 140, 255)
+    red = (255, 70, 85)
+    field = pygame.Rect(110, 145, 400, 46)
+    button = pygame.Rect(220, 220, 180, 46)
+    password = ""
+    active = True
+    message = ""
+    running = True
+
+    while running:
+        clock.tick(30)
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.VIDEORESIZE:
+                screen = pygame.display.set_mode(
+                    (max(500, event.w), max(300, event.h)), pygame.RESIZABLE
+                )
+                field.centerx = screen.get_width() // 2
+                button.centerx = screen.get_width() // 2
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                active = field.collidepoint(event.pos)
+                if button.collidepoint(event.pos):
+                    if activate(password):
+                        return True
+                    message = "Incorrect activation password"
+            elif event.type == pygame.KEYDOWN and active:
+                if event.key == pygame.K_BACKSPACE:
+                    password = password[:-1]
+                elif event.key == pygame.K_RETURN:
+                    if activate(password):
+                        return True
+                    message = "Incorrect activation password"
+                elif event.unicode and event.unicode.isprintable() and len(password) < 128:
+                    password += event.unicode
+
+        screen.fill(background)
+        title = title_font.render("VaultPass", True, blue)
+        screen.blit(title, title.get_rect(center=(screen.get_width() // 2, 55)))
+        heading = body_font.render("Enter activation password to continue", True, white)
+        screen.blit(heading, heading.get_rect(center=(screen.get_width() // 2, 100)))
+        pygame.draw.rect(screen, card, field, border_radius=8)
+        pygame.draw.rect(screen, blue if active else dim, field, 2, border_radius=8)
+        masked = body_font.render("•" * len(password) or "Activation password", True,
+                                  white if password else dim)
+        screen.blit(masked, (field.x + 10, field.y + 11))
+        pygame.draw.rect(screen, blue, button, border_radius=8)
+        label = body_font.render("Activate", True, white)
+        screen.blit(label, label.get_rect(center=button.center))
+        if message:
+            error = small_font.render(message, True, red)
+            screen.blit(error, error.get_rect(center=(screen.get_width() // 2, 295)))
+        pygame.display.flip()
+
+    pygame.quit()
+    return False
+
+
+__all__ = ["ACTIVATION_FILE", "activate", "is_activated", "run_activation_gate"]
