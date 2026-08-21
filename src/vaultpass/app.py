@@ -41,6 +41,42 @@ SNAP_HYSTERESIS = 12
 SNAP_EVENT_SUPPRESSION = 0.35
 FOOTER_TEXT = "© 2026 Arad Pilevar Javid — vaultpass.arad@gmail.com"
 FOOTER_COLOR = (125, 125, 145)
+ABOUT_LINES = (
+    ("title", "About VaultPass"),
+    ("subtitle", "Internal Password Manager"),
+    ("body", "VaultPass is an internal password management application developed"),
+    ("body", "for Navid Morgh to provide a simple and secure way to store and"),
+    ("body", "manage company credentials."),
+    ("body", "All vault data is stored locally and encrypted. Credentials are"),
+    ("body", "decrypted only while the vault is unlocked."),
+    ("rule", ""),
+    ("heading", "Developed for"),
+    ("body", "Navid Morgh"),
+    ("heading", "Developed by"),
+    ("body", "Arad Pilevar Javid"),
+    ("body", "Software Developer"),
+    ("rule", ""),
+    ("heading", "Security"),
+    ("body", "• Local encrypted password storage"),
+    ("body", "• Master password protection"),
+    ("body", "• PBKDF2-SHA256 key derivation"),
+    ("body", "• Fernet authenticated encryption"),
+    ("body", "• Atomic file writes"),
+    ("body", "• Passwords are not stored in plaintext"),
+    ("rule", ""),
+    ("heading", "Technology"),
+    ("body", "Python   •   Pygame   •   Cryptography   •   Pyperclip"),
+    ("rule", ""),
+    ("heading", "Access"),
+    ("body", "This application is intended exclusively for"),
+    ("body", "authorized Navid Morgh personnel."),
+    ("body", "Unauthorized distribution or use is not permitted."),
+    ("rule", ""),
+    ("heading", "Version"),
+    ("body", "VaultPass v1.0.0"),
+    ("body", "© 2026 Arad Pilevar Javid"),
+    ("body", "Internal use — Navid Morgh"),
+)
 
 
 def get_font(size, bold=False):
@@ -774,6 +810,8 @@ class PasswordManagerApp:
                               font=self.body_font)
         self.gen_btn = Button(0, 0, 240, 50, "Generate Password", callback=lambda: self.goto("GENERATE"),
                               font=self.body_font)
+        self.about_btn = Button(0, 0, 240, 50, "About", callback=lambda: self.goto("ABOUT"),
+                                font=self.body_font)
         self.quit_btn = Button(0, 0, 240, 50, "Quit", color=RED, callback=self.quit, font=self.body_font)
 
         self.add_service = TextInput(0, 0, 320, 44, "Service name", font=self.body_font)
@@ -823,6 +861,9 @@ class PasswordManagerApp:
                                font=self.body_font)
         self.gen_back = Button(0, 0, 100, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
                                callback=lambda: self.goto("MAIN"), font=self.body_font)
+        self.about_back = Button(0, 0, 140, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
+                                 callback=lambda: self.goto("MAIN"), font=self.body_font)
+        self.about_scroll = 0
 
     def layout(self):
         w, h = self.width, self.height
@@ -858,7 +899,7 @@ class PasswordManagerApp:
         btn_w, btn_h = 240, 50
         start_y = 180
         spacing = 25
-        btns = [self.del_btn, self.gen_btn, self.quit_btn]
+        btns = [self.del_btn, self.gen_btn, self.about_btn, self.quit_btn]
         for i, btn in enumerate(btns):
             btn.rect.size = (btn_w, btn_h)
             btn.rect.centerx = cx
@@ -950,6 +991,8 @@ class PasswordManagerApp:
         self.gen_copy.rect.topleft = (self.gen_button.rect.right + 15, by)
         self.gen_save.rect.topleft = (self.gen_copy.rect.right + 15, by)
         self.gen_back.rect.topright = (w - margin, by)
+        self.about_back.rect.size = (140, 44)
+        self.about_back.rect.bottomright = (w - margin, h - margin)
 
         self.status_pos = (cx, h - 40)
 
@@ -958,6 +1001,8 @@ class PasswordManagerApp:
     def goto(self, state):
         self.state = state
         self.message = ""
+        if state == "ABOUT":
+            self.about_scroll = 0
         if state == "DELETE":
             self.refresh_delete_list()
         elif state == "GENERATE":
@@ -1262,6 +1307,7 @@ class PasswordManagerApp:
             "ADD": self.add_back,
             "DELETE": self.del_back,
             "GENERATE": self.gen_back,
+            "ABOUT": self.about_back,
         }
         button = back_buttons.get(self.state)
         if button is not None and button.callback:
@@ -1280,6 +1326,7 @@ class PasswordManagerApp:
         shortcuts = {
             pygame.K_m: self.del_btn,
             pygame.K_g: self.gen_btn,
+            pygame.K_b: self.about_btn,
             pygame.K_q: self.quit_btn,
         }
         button = shortcuts.get(event.key)
@@ -1302,6 +1349,10 @@ class PasswordManagerApp:
 
                 elif event.type == pygame.WINDOWMOVED:
                     self._handle_window_moved(event)
+
+                elif self.state == "ABOUT" and event.type == pygame.MOUSEWHEEL:
+                    self.about_scroll -= event.y * 28
+                    self.about_scroll = max(0, self.about_scroll)
 
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
                     self._cycle_focus(reverse=bool(event.mod & pygame.KMOD_SHIFT))
@@ -1377,7 +1428,7 @@ class PasswordManagerApp:
         if self.state == "SETUP":
             return [self.setup_btn]
         if self.state == "MAIN":
-            return [self.del_btn, self.gen_btn, self.quit_btn]
+            return [self.del_btn, self.gen_btn, self.about_btn, self.quit_btn]
         if self.state == "ADD":
             return [self.add_save, self.add_back, self.add_show_pw_btn]
         if self.state == "DELETE":
@@ -1387,6 +1438,8 @@ class PasswordManagerApp:
             ]
         if self.state == "GENERATE":
             return [self.gen_button, self.gen_copy, self.gen_save, self.gen_back]
+        if self.state == "ABOUT":
+            return [self.about_back]
         return []
 
     def draw_centered(self, surface, text, font, color, center):
@@ -1422,7 +1475,7 @@ class PasswordManagerApp:
                 self.setup_btn.draw(self.screen)
 
         elif self.state == "MAIN":
-            for b in [self.del_btn, self.gen_btn, self.quit_btn]:
+            for b in [self.del_btn, self.gen_btn, self.about_btn, self.quit_btn]:
                 b.draw(self.screen)
 
         elif self.state == "ADD":
@@ -1483,6 +1536,54 @@ class PasswordManagerApp:
             self.gen_copy.draw(self.screen)
             self.gen_save.draw(self.screen)
             self.gen_back.draw(self.screen)
+
+        elif self.state == "ABOUT":
+            panel = pygame.Rect(70, 82, self.width - 140, self.height - 145)
+            pygame.draw.rect(self.screen, BG_CARD, panel, border_radius=14)
+            content_top = panel.top + 16
+            content_bottom = panel.bottom - 62
+            y = content_top - self.about_scroll
+            old_clip = self.screen.get_clip()
+            self.screen.set_clip(
+                pygame.Rect(panel.left, panel.top, panel.width, panel.height - 52)
+            )
+            for kind, text in ABOUT_LINES:
+                if kind == "rule":
+                    pygame.draw.line(
+                        self.screen, (75, 75, 100),
+                        (panel.left + 28, y + 5),
+                        (panel.right - 28, y + 5),
+                        1,
+                    )
+                    y += 14
+                    continue
+                if kind == "title":
+                    font, color, gap = self.heading_font, ACCENT_BLUE, 6
+                elif kind == "subtitle":
+                    font, color, gap = self.body_font, FG_DIM, 8
+                elif kind == "heading":
+                    font, color, gap = self.body_font, ACCENT_HOVER, 3
+                else:
+                    font, color, gap = self.small_font, FG_WHITE, 2
+                rendered = font.render(text, True, color)
+                self.screen.blit(rendered, (panel.left + 28, y))
+                y += rendered.get_height() + gap
+            self.screen.set_clip(old_clip)
+
+            content_height = y - (content_top - self.about_scroll)
+            max_scroll = max(0, content_height - (content_bottom - content_top))
+            self.about_scroll = min(self.about_scroll, max_scroll)
+            if max_scroll:
+                track = pygame.Rect(panel.right - 16, content_top, 6, content_bottom - content_top)
+                pygame.draw.rect(self.screen, (60, 60, 80), track, border_radius=3)
+                thumb_height = max(28, int(track.height * track.height / (track.height + max_scroll)))
+                thumb_y = track.top + int((track.height - thumb_height) * self.about_scroll / max_scroll)
+                pygame.draw.rect(
+                    self.screen, FG_DIM,
+                    pygame.Rect(track.left, thumb_y, track.width, thumb_height),
+                    border_radius=3,
+                )
+            self.about_back.draw(self.screen)
 
         if self.message and self.message_timer > 0:
             msg_surf = self.body_font.render(self.message, True, self.message_color)
