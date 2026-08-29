@@ -6,6 +6,7 @@ import pyperclip
 
 from .passwords import check_passwd_strength, generate_passwd
 from .vault import Vault
+from .online_passwords import default_csv_path, import_csv
 from .window_snap import ScreenRect, SDLMonitorProvider, WindowSnapManager
 from .updater import check_for_update, run_update_helper
 from .activation import run_activation_gate, is_activated
@@ -54,7 +55,7 @@ ABOUT_LINES = (
     ("body", "Navid Morgh"),
     ("heading", "Developed by"),
     ("body", "Arad Pilevar Javid"),
-    ("body", "Software Developer"),
+    ("body", "Software Developer, Data scientist, Network engineer"),
     ("rule", ""),
     ("heading", "Security"),
     ("body", "• Local encrypted password storage"),
@@ -810,6 +811,10 @@ class PasswordManagerApp:
                               font=self.body_font)
         self.gen_btn = Button(0, 0, 240, 50, "Generate Password", callback=lambda: self.goto("GENERATE"),
                               font=self.body_font)
+        self.import_btn = Button(
+            0, 0, 240, 50, "Import Browser Passwords",
+            callback=lambda: self.goto("IMPORT"), font=self.body_font
+        )
         self.about_btn = Button(0, 0, 240, 50, "About", callback=lambda: self.goto("ABOUT"),
                                 font=self.body_font)
         self.quit_btn = Button(0, 0, 240, 50, "Quit", color=RED, callback=self.quit, font=self.body_font)
@@ -861,6 +866,31 @@ class PasswordManagerApp:
                                font=self.body_font)
         self.gen_back = Button(0, 0, 100, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
                                callback=lambda: self.goto("MAIN"), font=self.body_font)
+        self.import_browser = "chrome"
+        self.import_chrome = Button(
+            0, 0, 150, 40, "Chrome", callback=lambda: self.select_import_browser("chrome"),
+            font=self.body_font
+        )
+        self.import_firefox = Button(
+            0, 0, 150, 40, "Firefox", color=BG_CARD, text_color=FG_WHITE,
+            callback=lambda: self.select_import_browser("firefox"), font=self.body_font
+        )
+        self.import_path = TextInput(
+            0, 0, 520, 44, "Path to exported CSV file",
+            font=self.body_font, max_length=1024
+        )
+        self.import_browse = Button(
+            0, 0, 110, 44, "Browse", color=BG_CARD, text_color=FG_WHITE,
+            callback=self.choose_import_file, font=self.body_font
+        )
+        self.import_run = Button(
+            0, 0, 150, 44, "Import", color=GREEN,
+            callback=self.do_import, font=self.body_font
+        )
+        self.import_back = Button(
+            0, 0, 120, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
+            callback=lambda: self.goto("MAIN"), font=self.body_font
+        )
         self.about_back = Button(0, 0, 140, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
                                  callback=lambda: self.goto("MAIN"), font=self.body_font)
         self.about_scroll = 0
@@ -899,7 +929,7 @@ class PasswordManagerApp:
         btn_w, btn_h = 240, 50
         start_y = 180
         spacing = 25
-        btns = [self.del_btn, self.gen_btn, self.about_btn, self.quit_btn]
+        btns = [self.del_btn, self.gen_btn, self.import_btn, self.about_btn, self.quit_btn]
         for i, btn in enumerate(btns):
             btn.rect.size = (btn_w, btn_h)
             btn.rect.centerx = cx
@@ -991,6 +1021,15 @@ class PasswordManagerApp:
         self.gen_copy.rect.topleft = (self.gen_button.rect.right + 15, by)
         self.gen_save.rect.topleft = (self.gen_copy.rect.right + 15, by)
         self.gen_back.rect.topright = (w - margin, by)
+        import_top = 155
+        self.import_chrome.rect.topleft = (cx - 160, import_top)
+        self.import_firefox.rect.topleft = (cx + 10, import_top)
+        self.import_path.rect.topleft = (cx - 260, import_top + 78)
+        path_width = max(260, min(520, w - 2 * margin - 150))
+        self.import_path.rect.size = (path_width, 44)
+        self.import_browse.rect.topleft = (self.import_path.rect.right + 12, self.import_path.rect.top)
+        self.import_run.rect.topleft = (cx - 140, self.import_path.rect.bottom + 34)
+        self.import_back.rect.topright = (w - margin, h - margin - 44)
         self.about_back.rect.size = (140, 44)
         self.about_back.rect.bottomright = (w - margin, h - margin)
 
@@ -998,11 +1037,66 @@ class PasswordManagerApp:
 
         self.del_list._clamp_scroll()
 
+    def select_import_browser(self, browser):
+        self.import_browser = browser
+        self.import_chrome.color = ACCENT_BLUE if browser == "chrome" else BG_CARD
+        self.import_chrome.text_color = WHITE if browser == "chrome" else FG_WHITE
+        self.import_firefox.color = ACCENT_BLUE if browser == "firefox" else BG_CARD
+        self.import_firefox.text_color = WHITE if browser == "firefox" else FG_WHITE
+
+    def choose_import_file(self):
+        """Open a native chooser when tkinter is available; path entry remains manual."""
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+
+            root = tk.Tk()
+            root.withdraw()
+            root.attributes("-topmost", True)
+            path = filedialog.askopenfilename(
+                title=f"Select {self.import_browser.title()} password export",
+                filetypes=[("CSV files", "*.csv"), ("All files", "*.*")],
+            )
+            root.destroy()
+        except Exception:  # noqa: BLE001 - chooser is optional
+            path = ""
+        if path:
+            self.import_path.text = path
+            self.import_path.cursor = len(path)
+
+    def do_import(self):
+        path = self.import_path.get_text().strip() or default_csv_path()
+        result = import_csv(self.vault, path, self.import_browser)
+        if result.errors:
+            self.set_message(result.errors[0], RED)
+        elif result.imported:
+            self.set_message(
+                f"Imported {result.imported} {self.import_browser.title()} password"
+                f"{'' if result.imported == 1 else 's'}"
+                + (
+                    f" ({result.duplicates} duplicate"
+                    f"{'s' if result.duplicates != 1 else ''} skipped"
+                    + (
+                        f", {result.invalid} invalid"
+                        if result.invalid else ""
+                    )
+                    + ")"
+                    if result.duplicates or result.invalid else ""
+                ),
+                GREEN,
+            )
+        elif result.duplicates:
+            self.set_message(f"All {result.duplicates} entries were already in the vault", YELLOW)
+        else:
+            self.set_message("No valid passwords found in that CSV file", YELLOW)
+
     def goto(self, state):
         self.state = state
         self.message = ""
         if state == "ABOUT":
             self.about_scroll = 0
+        if state == "IMPORT":
+            self.select_import_browser(self.import_browser)
         if state == "DELETE":
             self.refresh_delete_list()
         elif state == "GENERATE":
@@ -1281,6 +1375,8 @@ class PasswordManagerApp:
             return [self.master_input, self.confirm_input]
         if self.state == "ADD":
             return [self.add_service, self.add_username, self.add_password]
+        if self.state == "IMPORT":
+            return [self.import_path]
         if self.state == "DELETE":
             return [self.del_search, self.edit_service, self.edit_username, self.edit_password]
         return []
@@ -1307,6 +1403,7 @@ class PasswordManagerApp:
             "ADD": self.add_back,
             "DELETE": self.del_back,
             "GENERATE": self.gen_back,
+            "IMPORT": self.import_back,
             "ABOUT": self.about_back,
         }
         button = back_buttons.get(self.state)
@@ -1326,6 +1423,7 @@ class PasswordManagerApp:
         shortcuts = {
             pygame.K_m: self.del_btn,
             pygame.K_g: self.gen_btn,
+            pygame.K_i: self.import_btn,
             pygame.K_b: self.about_btn,
             pygame.K_q: self.quit_btn,
         }
@@ -1393,6 +1491,10 @@ class PasswordManagerApp:
                     self.slider.handle_event(event)
                     for tog in self.gen_toggles.values():
                         tog.handle_event(event)
+                elif self.state == "IMPORT":
+                    self.import_path.handle_event(event)
+                    if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
+                        self.do_import()
 
                 for btn in self._state_buttons():
                     btn.handle_event(event)
@@ -1408,6 +1510,7 @@ class PasswordManagerApp:
             self.edit_service.update()
             self.edit_username.update()
             self.edit_password.update()
+            self.import_path.update()
 
             if self.message_timer > 0:
                 self.message_timer -= 1
@@ -1428,7 +1531,7 @@ class PasswordManagerApp:
         if self.state == "SETUP":
             return [self.setup_btn]
         if self.state == "MAIN":
-            return [self.del_btn, self.gen_btn, self.about_btn, self.quit_btn]
+            return [self.del_btn, self.gen_btn, self.import_btn, self.about_btn, self.quit_btn]
         if self.state == "ADD":
             return [self.add_save, self.add_back, self.add_show_pw_btn]
         if self.state == "DELETE":
@@ -1438,6 +1541,11 @@ class PasswordManagerApp:
             ]
         if self.state == "GENERATE":
             return [self.gen_button, self.gen_copy, self.gen_save, self.gen_back]
+        if self.state == "IMPORT":
+            return [
+                self.import_chrome, self.import_firefox, self.import_browse,
+                self.import_run, self.import_back,
+            ]
         if self.state == "ABOUT":
             return [self.about_back]
         return []
@@ -1475,7 +1583,7 @@ class PasswordManagerApp:
                 self.setup_btn.draw(self.screen)
 
         elif self.state == "MAIN":
-            for b in [self.del_btn, self.gen_btn, self.about_btn, self.quit_btn]:
+            for b in [self.del_btn, self.gen_btn, self.import_btn, self.about_btn, self.quit_btn]:
                 b.draw(self.screen)
 
         elif self.state == "ADD":
@@ -1536,6 +1644,23 @@ class PasswordManagerApp:
             self.gen_copy.draw(self.screen)
             self.gen_save.draw(self.screen)
             self.gen_back.draw(self.screen)
+
+        elif self.state == "IMPORT":
+            self.draw_centered(
+                self.screen, "Import Browser Passwords", self.heading_font, FG_WHITE,
+                (self.width // 2, 110)
+            )
+            hint = self.small_font.render(
+                "Export passwords as CSV from Chrome or Firefox, then select the file.",
+                True, FG_DIM,
+            )
+            self.screen.blit(hint, hint.get_rect(center=(self.width // 2, 140)))
+            self.import_chrome.draw(self.screen)
+            self.import_firefox.draw(self.screen)
+            self.import_path.draw(self.screen)
+            self.import_browse.draw(self.screen)
+            self.import_run.draw(self.screen)
+            self.import_back.draw(self.screen)
 
         elif self.state == "ABOUT":
             panel = pygame.Rect(70, 82, self.width - 140, self.height - 145)
