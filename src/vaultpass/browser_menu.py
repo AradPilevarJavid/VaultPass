@@ -3,7 +3,7 @@
 import pyperclip
 
 from .online_passwords import default_csv_path, import_csv
-from .ui_theme import BG_CARD, FG_WHITE, GREEN, RED, YELLOW
+from .ui_theme import ACCENT_BLUE, BG_CARD, FG_WHITE, GREEN, RED, WHITE, YELLOW
 
 
 class BrowserImportMenuMixin:

@@ -1,5 +1,7 @@
 """Menu behavior mixin."""
 
+import pyperclip
+
 from ..passwords import check_passwd_strength, generate_passwd
 from ..ui_theme import GREEN, FG_WHITE, RED
 

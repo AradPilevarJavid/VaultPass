@@ -1,6 +1,6 @@
 """Menu behavior mixin."""
 
-from ..ui_theme import RED
+from ..ui_theme import GREEN, RED
 
 class AddMenuMixin:
     def do_add(self):
