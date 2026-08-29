@@ -39,6 +39,7 @@ from .passwords import check_passwd_strength, generate_passwd
 from .vault import Vault
 from .online_passwords import default_csv_path, import_csv
 from .links import open_service
+from .menus import MAIN_SHORTCUTS
 from .window_snap import ScreenRect, SDLMonitorProvider, WindowSnapManager
 from .updater import check_for_update, run_update_helper
 from .activation import run_activation_gate, is_activated
@@ -1559,14 +1560,17 @@ class PasswordManagerApp:
         ):
             return False
 
-        shortcuts = {
-            pygame.K_m: self.del_btn,
-            pygame.K_g: self.gen_btn,
-            pygame.K_i: self.import_btn,
-            pygame.K_b: self.about_btn,
-            pygame.K_q: self.quit_btn,
+        shortcut_key = pygame.key.name(event.key).lower()
+        target_state = MAIN_SHORTCUTS.get(shortcut_key)
+        buttons = {
+            "DELETE": self.del_btn,
+            "GENERATE": self.gen_btn,
+            "IMPORT": self.import_btn,
+            "ABOUT": self.about_btn,
         }
-        button = shortcuts.get(event.key)
+        button = buttons.get(target_state)
+        if event.key == pygame.K_q:
+            button = self.quit_btn
         if button is None:
             return False
         if button.callback:
