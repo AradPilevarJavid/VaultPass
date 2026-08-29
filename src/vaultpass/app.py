@@ -691,8 +691,6 @@ class PasswordManagerApp:
             ):
                 raise pygame.error("window manager rejected snap dimensions")
             self.layout()
-            # Native setters emit WINDOWMOVED/WINDOWRESIZED on some platforms.
-            # Ignore that short synthetic burst to prevent cascading snaps.
             self._expected_snap_rect = target.rect
             self._snap_events_suppressed_until = (
                 time.monotonic() + SNAP_EVENT_SUPPRESSION
@@ -700,8 +698,6 @@ class PasswordManagerApp:
         except (AttributeError, OSError, pygame.error, TypeError, ValueError):
             self._snap_manager.release_latch()
             self._expected_snap_rect = None
-            # Best-effort rollback prevents a failed native resize from leaving
-            # the application state and actual window bounds out of sync.
             if old_rect is not None:
                 try:
                     self._native_window.size = (old_rect.width, old_rect.height)
@@ -874,7 +870,7 @@ class PasswordManagerApp:
             callback=lambda: self.goto("MAIN"), font=self.body_font
         )
         self.import_manage = Button(
-            0, 0, 220, 44, "Manage Imported", color=BG_CARD,
+            600, 0, 220, 44, "Manage Imported", color=BG_CARD,
             text_color=FG_WHITE, callback=lambda: self.goto("IMPORT_MANAGE"),
             font=self.body_font
         )
@@ -1028,12 +1024,12 @@ class PasswordManagerApp:
         self.import_path.rect.topleft = (import_panel_left + 20, import_top + 78)
         self.import_path.rect.size = (path_width, 44)
         self.import_browse.rect.topleft = (self.import_path.rect.right + 12, self.import_path.rect.top)
-        self.import_run.rect.size = (150, 44)
+        self.import_run.rect.topleft = (import_panel_left + 60, self.import_path.rect.bottom + 30)
         self.import_run.rect.centerx = cx
-        self.import_back.rect.topright = (w - margin, h - margin - 44)
-        self.import_manage.rect.size = (self.import_manage.rect.width, self.import_back.rect.height)
-        self.import_manage.rect.left = margin
-        self.import_manage.rect.top = self.import_run.rect.bottom + 18
+        self.import_back.rect.size = (120, 44)
+        self.import_back.rect.bottomright = (w - margin, h - margin)
+        self.import_manage.rect.size = (self.import_manage.rect.width, 44)
+        self.import_manage.rect.bottomleft = (margin, self.import_back.rect.bottom)
         self.about_back.rect.size = (140, 44)
         self.about_back.rect.bottomright = (w - margin, h - margin)
 
