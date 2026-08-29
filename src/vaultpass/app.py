@@ -1,13 +1,44 @@
 import sys
 import time
-import webbrowser
 
 import pygame
 import pyperclip
 
+from .ui_theme import (
+    ABOUT_LINES,
+    ACCENT_BLUE,
+    ACCENT_HOVER,
+    BG_CARD,
+    BG_DEEP,
+    FOOTER_COLOR,
+    FOOTER_TEXT,
+    FONT_BODY,
+    FONT_HEADING,
+    FONT_MONO,
+    FONT_SMALL,
+    FONT_TITLE,
+    FPS,
+    FG_DIM,
+    FG_WHITE,
+    GREEN,
+    HEIGHT,
+    MASTER_PASSWORD_MAX_LENGTH,
+    MASTER_PASSWORD_MIN_LENGTH,
+    MIN_HEIGHT,
+    MIN_WIDTH,
+    RED,
+    SNAP_EVENT_SUPPRESSION,
+    SNAP_HYSTERESIS,
+    SNAP_SETTLE_DELAY,
+    SNAP_THRESHOLD,
+    WHITE,
+    WIDTH,
+    YELLOW,
+)
 from .passwords import check_passwd_strength, generate_passwd
 from .vault import Vault
 from .online_passwords import default_csv_path, import_csv
+from .links import open_service
 from .window_snap import ScreenRect, SDLMonitorProvider, WindowSnapManager
 from .updater import check_for_update, run_update_helper
 from .activation import run_activation_gate, is_activated
@@ -18,82 +49,6 @@ except ImportError:
     SDLWindow = None
 
 pygame.init()
-
-BG_DEEP = (24, 24, 38)
-BG_CARD = (36, 36, 54)
-FG_WHITE = (230, 230, 240)
-FG_DIM = (140, 140, 160)
-ACCENT_BLUE = (100, 140, 255)
-ACCENT_HOVER = (130, 165, 255)
-RED = (255, 70, 85)
-GREEN = (80, 200, 120)
-YELLOW = (255, 200, 50)
-WHITE = (255, 255, 255)
-
-WIDTH = 900
-HEIGHT = 650
-MIN_WIDTH = 700
-MIN_HEIGHT = 500
-FPS = 30
-MASTER_PASSWORD_MIN_LENGTH = 4
-MASTER_PASSWORD_MAX_LENGTH = 128
-SNAP_THRESHOLD = 36
-SNAP_SETTLE_DELAY = 0.14
-SNAP_HYSTERESIS = 12
-SNAP_EVENT_SUPPRESSION = 0.35
-FOOTER_TEXT = "© 2026 Arad Pilevar Javid — vaultpass.arad@gmail.com"
-FOOTER_COLOR = (125, 125, 145)
-ABOUT_LINES = (
-    ("title", "About VaultPass"),
-    ("subtitle", "Internal Password Manager"),
-    ("body", "VaultPass is an internal password management application developed"),
-    ("body", "for Navid Morgh to provide a simple and secure way to store and"),
-    ("body", "manage company credentials."),
-    ("body", "All vault data is stored locally and encrypted. Credentials are"),
-    ("body", "decrypted only while the vault is unlocked."),
-    ("rule", ""),
-    ("heading", "Developed for"),
-    ("body", "Navid Morgh"),
-    ("heading", "Developed by"),
-    ("body", "Arad Pilevar Javid"),
-    ("body", "Software Developer, Data scientist, Network engineer"),
-    ("rule", ""),
-    ("heading", "Security"),
-    ("body", "• Local encrypted password storage"),
-    ("body", "• Master password protection"),
-    ("body", "• PBKDF2-SHA256 key derivation"),
-    ("body", "• Fernet authenticated encryption"),
-    ("body", "• Atomic file writes"),
-    ("body", "• Passwords are not stored in plaintext"),
-    ("rule", ""),
-    ("heading", "Technology"),
-    ("body", "Python   •   Pygame   •   Cryptography   •   Pyperclip"),
-    ("rule", ""),
-    ("heading", "Access"),
-    ("body", "This application is intended exclusively for"),
-    ("body", "authorized Navid Morgh personnel."),
-    ("body", "Unauthorized distribution or use is not permitted."),
-    ("rule", ""),
-    ("heading", "Version"),
-    ("body", "VaultPass v1.0.0"),
-    ("body", "© 2026 Arad Pilevar Javid"),
-    ("body", "Internal use — Navid Morgh"),
-)
-
-
-def get_font(size, bold=False):
-    name = "Segoe UI" if sys.platform == "win32" else "Arial"
-    try:
-        return pygame.font.SysFont(name, size, bold=bold)
-    except Exception:  # noqa: BLE001 - fall back for platform-specific font failures
-        return pygame.font.Font(None, size)
-
-
-FONT_TITLE = get_font(36, bold=True)
-FONT_HEADING = get_font(24, bold=True)
-FONT_BODY = get_font(18)
-FONT_SMALL = get_font(14)
-FONT_MONO = pygame.font.SysFont("Consolas", 18) if sys.platform == "win32" else get_font(18)
 
 
 class TextInput:
@@ -918,7 +873,7 @@ class PasswordManagerApp:
             callback=lambda: self.goto("MAIN"), font=self.body_font
         )
         self.import_manage = Button(
-            0, 0, 220, 44, "Manage Imported", color=BG_CARD,
+            200, 0, 220, 44, "Manage Imported", color=BG_CARD,
             text_color=FG_WHITE, callback=lambda: self.goto("IMPORT_MANAGE"),
             font=self.body_font
         )
@@ -1060,8 +1015,11 @@ class PasswordManagerApp:
         self.import_path.rect.size = (path_width, 44)
         self.import_browse.rect.topleft = (self.import_path.rect.right + 12, self.import_path.rect.top)
         self.import_run.rect.topleft = (cx - 140, self.import_path.rect.bottom + 34)
-        self.import_manage.rect.topleft = (cx - 110, self.import_run.rect.bottom + 18)
         self.import_back.rect.topright = (w - margin, h - margin - 44)
+        self.import_manage.rect.size = (self.import_manage.rect.width, self.import_back.rect.height)
+        self.import_manage.rect.left = margin
+        self.import_manage.rect.top = self.import_run.rect.bottom + 18
+        self.import_run.rect.centerx = cx
         self.about_back.rect.size = (140, 44)
         self.about_back.rect.bottomright = (w - margin, h - margin)
 
@@ -1337,20 +1295,13 @@ class PasswordManagerApp:
             self.set_message("Could not save password order", RED)
 
     def _open_service(self, service):
-        value = str(service or "").strip()
-        if not value:
-            return
-        url = value if "://" in value else f"https://{value}"
-        parsed = url.split("://", 1)[-1].split("/", 1)[0]
-        if "." not in parsed and parsed.lower() not in {"localhost"}:
+        opened, url = open_service(service)
+        if url is None:
             self.set_message("This service does not contain a website address", YELLOW)
             return
-        try:
-            if webbrowser.open_new_tab(url):
-                self.set_message(f"Opened {url}", GREEN)
-            else:
-                self.set_message("Could not open the website", RED)
-        except webbrowser.Error:
+        if opened:
+            self.set_message(f"Opened {url}", GREEN)
+        else:
             self.set_message("Could not open the website", RED)
 
     def open_saved_service(self, service):
@@ -1598,7 +1549,7 @@ class PasswordManagerApp:
         shortcuts = {
             pygame.K_m: self.del_btn,
             pygame.K_g: self.gen_btn,
-            pygame.K_i: self.import_btn,
+            pygame.K_a: self.import_btn,
             pygame.K_b: self.about_btn,
             pygame.K_q: self.quit_btn,
         }
