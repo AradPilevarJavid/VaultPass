@@ -22,6 +22,7 @@ def get_data_dir():
 
 DATA_DIR = get_data_dir()
 PASSWORDS_FILE = os.path.join(DATA_DIR, "passwords.json")
+IMPORTED_PASSWORDS_FILE = os.path.join(DATA_DIR, "imported_passwords.json")
 MASTER_FILE = os.path.join(DATA_DIR, "master.json")
 
 
@@ -108,16 +109,18 @@ class Vault:
                     pass
         return bytes.fromhex(record["file_salt"])
 
-    def _encrypt_passwords(self, passwords, salt):
+    def _encrypt_passwords(self, passwords, salt, path=None):
+        path = PASSWORDS_FILE if path is None else path
         key = self._derive_key(self._master_password, salt)
         fernet = Fernet(key)
         data = json.dumps(passwords).encode()
         token = fernet.encrypt(data)
-        _atomic_write_bytes(PASSWORDS_FILE, token)
+        _atomic_write_bytes(path, token)
 
-    def _decrypt_passwords(self, salt):
+    def _decrypt_passwords(self, salt, path=None):
+        path = PASSWORDS_FILE if path is None else path
         try:
-            with open(PASSWORDS_FILE, "rb") as f:
+            with open(path, "rb") as f:
                 token = f.read()
         except FileNotFoundError:
             return {}
@@ -242,3 +245,137 @@ class Vault:
         salt = self._get_file_salt()
         self._encrypt_passwords({"credentials": passwords, "order": order}, salt)
         return True
+
+    # Imported browser credentials are intentionally stored in a separate
+    # encrypted payload/file from manually saved offline credentials.  The
+    # same vault-derived key and file salt protect both files, while keeping
+    # the two collections independent for UI and lifecycle purposes.
+    def _normalize_credentials(self, passwords):
+        if isinstance(passwords, dict) and "credentials" in passwords:
+            passwords = passwords.get("credentials", {})
+        normalized = {}
+        if not isinstance(passwords, dict):
+            return normalized
+        for service, credential in passwords.items():
+            if isinstance(credential, str):
+                normalized[service] = {"username": "", "password": credential}
+            elif isinstance(credential, dict):
+                normalized[service] = {
+                    "service": str(credential.get("service", service)),
+                    "username": str(credential.get("username", "")),
+                    "password": str(credential.get("password", "")),
+                }
+        return normalized
+
+    def _load_collection(self, path):
+        salt = self._get_file_salt()
+        return self._normalize_credentials(self._decrypt_passwords(salt, path))
+
+    def _load_collection_order(self, path):
+        salt = self._get_file_salt()
+        payload = self._decrypt_passwords(salt, path)
+        credentials = self._normalize_credentials(payload)
+        order = payload.get("order", []) if isinstance(payload, dict) else []
+        return [service for service in order if service in credentials] + [
+            service for service in credentials if service not in order
+        ]
+
+    def _save_collection_order(self, path, order):
+        credentials = self._load_collection(path)
+        ordered = [service for service in order if service in credentials]
+        ordered.extend(service for service in credentials if service not in ordered)
+        salt = self._get_file_salt()
+        self._encrypt_passwords(
+            {"credentials": credentials, "order": ordered}, salt, path
+        )
+
+    def _save_collection_password(self, path, service, password, username=""):
+        passwords = self._load_collection(path)
+        key = service
+        if key in passwords:
+            suffix = username or "no username"
+            key = f"{service} ({suffix})"
+            counter = 2
+            while key in passwords:
+                key = f"{service} ({suffix} {counter})"
+                counter += 1
+        passwords[key] = {
+            "service": service,
+            "username": username,
+            "password": password,
+        }
+        order = self._load_collection_order(path)
+        if key not in order:
+            order.append(key)
+        salt = self._get_file_salt()
+        self._encrypt_passwords({"credentials": passwords, "order": order}, salt, path)
+
+    def _update_collection_password(self, path, old_service, service, password, username=""):
+        passwords = self._load_collection(path)
+        if old_service not in passwords:
+            return False
+        for key, credential in passwords.items():
+            if key == old_service:
+                continue
+            if (
+                credential.get("service", key) == service
+                and credential.get("username", "").strip() == username
+            ):
+                return False
+        old_record = passwords.pop(old_service)
+        new_key = old_service
+        if service != old_record.get("service", old_service):
+            new_key = service
+        elif username != old_record.get("username", ""):
+            new_key = f"{service} ({username or 'no username'})"
+        while new_key in passwords:
+            new_key = f"{service} ({username or 'no username'})"
+            counter = 2
+            while new_key in passwords:
+                new_key = f"{service} ({username or 'no username'} {counter})"
+                counter += 1
+        passwords[new_key] = {
+            "service": service,
+            "username": username,
+            "password": password,
+        }
+        order = self._load_collection_order(path)
+        if old_service in order:
+            order[order.index(old_service)] = new_key
+        elif new_key not in order:
+            order.append(new_key)
+        salt = self._get_file_salt()
+        self._encrypt_passwords({"credentials": passwords, "order": order}, salt, path)
+        return new_key
+
+    def _delete_collection_password(self, path, service):
+        passwords = self._load_collection(path)
+        if service not in passwords:
+            return False
+        del passwords[service]
+        order = [item for item in self._load_collection_order(path) if item != service]
+        salt = self._get_file_salt()
+        self._encrypt_passwords({"credentials": passwords, "order": order}, salt, path)
+        return True
+
+    def load_imported_credentials(self):
+        return self._load_collection(IMPORTED_PASSWORDS_FILE)
+
+    def load_imported_order(self):
+        return self._load_collection_order(IMPORTED_PASSWORDS_FILE)
+
+    def save_imported_order(self, order):
+        self._save_collection_order(IMPORTED_PASSWORDS_FILE, order)
+
+    def save_imported_password(self, service, password, username=""):
+        self._save_collection_password(
+            IMPORTED_PASSWORDS_FILE, service, password, username
+        )
+
+    def update_imported_password(self, old_service, service, password, username=""):
+        return self._update_collection_password(
+            IMPORTED_PASSWORDS_FILE, old_service, service, password, username
+        )
+
+    def delete_imported_password(self, service):
+        return self._delete_collection_password(IMPORTED_PASSWORDS_FILE, service)

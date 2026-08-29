@@ -1,5 +1,6 @@
 import sys
 import time
+import webbrowser
 
 import pygame
 import pyperclip
@@ -533,12 +534,13 @@ class ScrollableList:
 class SelectableList(ScrollableList):
     def __init__(
         self, x, y, w, h, item_height=40, body_font=FONT_BODY,
-        mono_font=FONT_MONO, on_reorder=None
+        mono_font=FONT_MONO, on_reorder=None, on_open=None
     ):
         super().__init__(x, y, w, h, item_height, body_font, mono_font)
         self.selected_index = -1
         self.subtitles = {}
         self.on_reorder = on_reorder
+        self.on_open = on_open
         self.drag_index = -1
         self.dragging = False
 
@@ -557,6 +559,8 @@ class SelectableList(ScrollableList):
                 if event.pos[0] <= self.rect.x + 28:
                     self.drag_index = index
                     self.dragging = True
+                elif self.on_open:
+                    self.on_open(self.items[index])
         elif event.type == pygame.MOUSEMOTION and self.dragging:
             rel_y = event.pos[1] - self.rect.y + self.scroll
             target = max(0, min(len(self.items) - 1, rel_y // self.item_height))
@@ -831,7 +835,8 @@ class PasswordManagerApp:
         self.del_search = TextInput(0, 0, 400, 36, placeholder="Search accounts...", font=self.body_font)
         self.del_list = SelectableList(0, 0, 400, 270, item_height=56,
                                        body_font=self.body_font, mono_font=self.mono_font,
-                                       on_reorder=self.reorder_saved_passwords)
+                                       on_reorder=self.reorder_saved_passwords,
+                                       on_open=self.open_saved_service)
         self.edit_service = TextInput(0, 0, 320, 44, "Service name", font=self.body_font)
         self.edit_username = TextInput(0, 0, 320, 44, "Username", font=self.body_font)
         self.edit_password = TextInput(0, 0, 320, 44, "Password", password=True, font=self.body_font)
@@ -850,6 +855,27 @@ class PasswordManagerApp:
         self.del_credentials = {}
         self._selected_service = None
         self._del_last_query = ""
+        self.import_del_search = TextInput(0, 0, 400, 36, placeholder="Search imported accounts...", font=self.body_font)
+        self.import_del_list = SelectableList(
+            0, 0, 400, 270, item_height=56,
+            body_font=self.body_font, mono_font=self.mono_font,
+            on_reorder=self.reorder_imported_passwords,
+            on_open=self.open_imported_service,
+        )
+        self.import_del_all_items = []
+        self.import_del_credentials = {}
+        self._selected_import_service = None
+        self._import_del_last_query = ""
+        self.import_edit_service = TextInput(0, 0, 320, 44, "Service name", font=self.body_font)
+        self.import_edit_username = TextInput(0, 0, 320, 44, "Username", font=self.body_font)
+        self.import_edit_password = TextInput(0, 0, 320, 44, "Password", password=True, font=self.body_font)
+        self.import_edit_save = Button(0, 0, 150, 44, "Save", callback=self.do_imported_update, font=self.body_font)
+        self.import_edit_show_pw_btn = Button(0, 0, 60, 44, "Show", color=BG_CARD, text_color=FG_WHITE,
+                                              callback=self.toggle_imported_edit_password_visibility, font=self.body_font)
+        self.import_del_confirm = Button(0, 0, 140, 44, "Delete", color=RED, callback=self.do_imported_delete, font=self.body_font)
+        self.import_del_copy = Button(0, 0, 150, 44, "Copy Pass", callback=self.do_copy_imported_selected, font=self.body_font)
+        self.import_del_back = Button(0, 0, 140, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
+                                      callback=lambda: self.goto("IMPORT"), font=self.body_font)
 
         self.slider = Slider(0, 0, 400, min_val=4, max_val=32, init_val=16)
         self.gen_toggles = {
@@ -890,6 +916,11 @@ class PasswordManagerApp:
         self.import_back = Button(
             0, 0, 120, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
             callback=lambda: self.goto("MAIN"), font=self.body_font
+        )
+        self.import_manage = Button(
+            0, 0, 220, 44, "Manage Imported", color=BG_CARD,
+            text_color=FG_WHITE, callback=lambda: self.goto("IMPORT_MANAGE"),
+            font=self.body_font
         )
         self.about_back = Button(0, 0, 140, 44, "Back", color=BG_CARD, text_color=FG_WHITE,
                                  callback=lambda: self.goto("MAIN"), font=self.body_font)
@@ -1029,6 +1060,7 @@ class PasswordManagerApp:
         self.import_path.rect.size = (path_width, 44)
         self.import_browse.rect.topleft = (self.import_path.rect.right + 12, self.import_path.rect.top)
         self.import_run.rect.topleft = (cx - 140, self.import_path.rect.bottom + 34)
+        self.import_manage.rect.topleft = (cx - 110, self.import_run.rect.bottom + 18)
         self.import_back.rect.topright = (w - margin, h - margin - 44)
         self.about_back.rect.size = (140, 44)
         self.about_back.rect.bottomright = (w - margin, h - margin)
@@ -1036,6 +1068,26 @@ class PasswordManagerApp:
         self.status_pos = (cx, h - 40)
 
         self.del_list._clamp_scroll()
+        self.import_del_search.rect.topleft = (margin, manage_top)
+        self.import_del_search.rect.size = (list_w, 36)
+        import_list_top = self.import_del_search.rect.bottom + 10
+        self.import_del_list.rect = pygame.Rect(margin, import_list_top, list_w, list_height)
+        self.import_del_list.item_height = 56
+        import_editor_x = editor_x
+        import_field_x = import_editor_x + 10
+        import_field_w = max(220, editor_w - 20)
+        import_field_y = manage_top + 35
+        self.import_edit_service.rect = pygame.Rect(import_field_x, import_field_y, import_field_w, 44)
+        self.import_edit_username.rect = pygame.Rect(import_field_x, self.import_edit_service.rect.bottom + 14, import_field_w, 44)
+        self.import_edit_password.rect = pygame.Rect(import_field_x, self.import_edit_username.rect.bottom + 14, max(140, import_field_w - 70), 44)
+        self.import_edit_show_pw_btn.rect = pygame.Rect(self.import_edit_password.rect.right + 10, self.import_edit_password.rect.y, 60, 44)
+        import_action_y = self.import_edit_password.rect.bottom + 24
+        self.import_edit_save.rect = pygame.Rect(import_field_x, import_action_y, 150, 44)
+        self.import_del_copy.rect = pygame.Rect(import_field_x, import_action_y + 58, 150, 44)
+        self.import_del_confirm.rect = pygame.Rect(import_field_x + 165, import_action_y + 58, 140, 44)
+        self.import_del_back.rect.size = (140, 44)
+        self.import_del_back.rect.topright = (w - margin, by)
+        self.import_del_list._clamp_scroll()
 
     def select_import_browser(self, browser):
         self.import_browser = browser
@@ -1090,6 +1142,95 @@ class PasswordManagerApp:
         else:
             self.set_message("No valid passwords found in that CSV file", YELLOW)
 
+    def refresh_imported_list(self):
+        try:
+            self.import_del_credentials = self.vault.load_imported_credentials()
+            self.import_del_all_items = self.vault.load_imported_order()
+        except Exception:
+            self.import_del_credentials, self.import_del_all_items = {}, []
+        self.import_del_search.clear()
+        self._import_del_last_query = ""
+        self._apply_imported_filter()
+
+    def _apply_imported_filter(self):
+        query = self.import_del_search.get_text().strip().lower()
+        items = [service for service in self.import_del_all_items if not query or
+                 query in self.import_del_credentials.get(service, {}).get("service", service).lower() or
+                 query in self.import_del_credentials.get(service, {}).get("username", "").lower()]
+        subtitles = {service: f"Username: {self.import_del_credentials.get(service, {}).get('username', '') or '(none)'}"
+                     for service in items}
+        self.import_del_list.set_items(items, subtitles)
+        self.clear_imported_editor()
+
+    def clear_imported_editor(self):
+        self._selected_import_service = None
+        for field in (self.import_edit_service, self.import_edit_username, self.import_edit_password):
+            field.clear()
+        self.import_edit_password.password = True
+        self.import_edit_show_pw_btn.text = "Show"
+
+    def load_imported_editor(self, service):
+        credential = self.import_del_credentials.get(service)
+        if credential is None:
+            return
+        self._selected_import_service = service
+        self.import_edit_service.text = credential.get("service", service)
+        self.import_edit_username.text = credential.get("username", "")
+        self.import_edit_password.text = credential.get("password", "")
+        for field in (self.import_edit_service, self.import_edit_username, self.import_edit_password):
+            field.cursor, field.active, field.sel_anchor = len(field.text), False, None
+        self.import_edit_password.password = True
+        self.import_edit_show_pw_btn.text = "Show"
+
+    def reorder_imported_passwords(self, order):
+        try:
+            self.vault.save_imported_order(order)
+            self.import_del_all_items = self.vault.load_imported_order()
+            self.set_message("Imported password order saved", GREEN)
+        except Exception:
+            self.set_message("Could not save imported password order", RED)
+
+    def do_imported_update(self):
+        if not self._selected_import_service:
+            self.set_message("Select an account from the list", YELLOW)
+            return
+        service = self.import_edit_service.get_text().strip()
+        username = self.import_edit_username.get_text().strip()
+        password = self.import_edit_password.get_text()
+        if not service or not password:
+            self.set_message("Service and password are required", RED)
+            return
+        updated = self.vault.update_imported_password(self._selected_import_service, service, password, username)
+        if not updated:
+            self.set_message("That service and username already exist", RED)
+            return
+        self.set_message(f"Updated '{service}'", GREEN)
+        self.refresh_imported_list()
+        self._selected_import_service = updated
+        self.load_imported_editor(updated)
+
+    def do_imported_delete(self):
+        if not self._selected_import_service:
+            self.set_message("Select a service from the list", YELLOW)
+            return
+        service = self._selected_import_service
+        if self.vault.delete_imported_password(service):
+            self.set_message(f"Deleted '{service}'", GREEN)
+            self.refresh_imported_list()
+        else:
+            self.set_message("Error deleting imported service", RED)
+
+    def do_copy_imported_selected(self):
+        if not self._selected_import_service:
+            self.set_message("Select a service from the list", YELLOW)
+            return
+        credential = self.import_del_credentials.get(self._selected_import_service)
+        try:
+            pyperclip.copy(credential["password"])
+            self.set_message("Copied password to clipboard", GREEN)
+        except (pyperclip.PyperclipException, TypeError, KeyError):
+            self.set_message("Clipboard unavailable", RED)
+
     def goto(self, state):
         self.state = state
         self.message = ""
@@ -1097,6 +1238,8 @@ class PasswordManagerApp:
             self.about_scroll = 0
         if state == "IMPORT":
             self.select_import_browser(self.import_browser)
+        if state == "IMPORT_MANAGE":
+            self.refresh_imported_list()
         if state == "DELETE":
             self.refresh_delete_list()
         elif state == "GENERATE":
@@ -1176,12 +1319,12 @@ class PasswordManagerApp:
             ]
         else:
             items = list(self.del_all_items)
-            subtitles = {
-                service: (
-                    f"Username: {self.del_credentials.get(service, {}).get('username', '') or '(none)'}"
-                )
-                for service in items
-            }
+        subtitles = {
+            service: (
+                f"Username: {self.del_credentials.get(service, {}).get('username', '') or '(none)'}"
+            )
+            for service in items
+        }
         self.del_list.set_items(items, subtitles)
         self.clear_manage_editor()
 
@@ -1192,6 +1335,31 @@ class PasswordManagerApp:
             self.set_message("Password order saved", GREEN)
         except Exception:  # noqa: BLE001 - keep drag-and-drop usable if persistence fails
             self.set_message("Could not save password order", RED)
+
+    def _open_service(self, service):
+        value = str(service or "").strip()
+        if not value:
+            return
+        url = value if "://" in value else f"https://{value}"
+        parsed = url.split("://", 1)[-1].split("/", 1)[0]
+        if "." not in parsed and parsed.lower() not in {"localhost"}:
+            self.set_message("This service does not contain a website address", YELLOW)
+            return
+        try:
+            if webbrowser.open_new_tab(url):
+                self.set_message(f"Opened {url}", GREEN)
+            else:
+                self.set_message("Could not open the website", RED)
+        except webbrowser.Error:
+            self.set_message("Could not open the website", RED)
+
+    def open_saved_service(self, service):
+        credential = self.del_credentials.get(service, {})
+        self._open_service(credential.get("service", service))
+
+    def open_imported_service(self, service):
+        credential = self.import_del_credentials.get(service, {})
+        self._open_service(credential.get("service", service))
 
     def clear_manage_editor(self):
         self._selected_service = None
@@ -1360,6 +1528,10 @@ class PasswordManagerApp:
         self.edit_password.toggle_password_visibility()
         self.edit_show_pw_btn.text = "Hide" if not self.edit_password.password else "Show"
 
+    def toggle_imported_edit_password_visibility(self):
+        self.import_edit_password.toggle_password_visibility()
+        self.import_edit_show_pw_btn.text = "Hide" if not self.import_edit_password.password else "Show"
+
     def set_message(self, msg, color=FG_WHITE):
         self.message = msg
         self.message_color = color
@@ -1377,6 +1549,8 @@ class PasswordManagerApp:
             return [self.add_service, self.add_username, self.add_password]
         if self.state == "IMPORT":
             return [self.import_path]
+        if self.state == "IMPORT_MANAGE":
+            return [self.import_del_search, self.import_edit_service, self.import_edit_username, self.import_edit_password]
         if self.state == "DELETE":
             return [self.del_search, self.edit_service, self.edit_username, self.edit_password]
         return []
@@ -1404,6 +1578,7 @@ class PasswordManagerApp:
             "DELETE": self.del_back,
             "GENERATE": self.gen_back,
             "IMPORT": self.import_back,
+            "IMPORT_MANAGE": self.import_del_back,
             "ABOUT": self.about_back,
         }
         button = back_buttons.get(self.state)
@@ -1487,6 +1662,20 @@ class PasswordManagerApp:
                     self.edit_password.handle_event(event)
                     if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
                         self.do_update()
+                elif self.state == "IMPORT_MANAGE":
+                    self.import_del_search.handle_event(event)
+                    if self.import_del_search.get_text() != self._import_del_last_query:
+                        self._import_del_last_query = self.import_del_search.get_text()
+                        self._apply_imported_filter()
+                    self.import_del_list.handle_event(event)
+                    selected = self.import_del_list.get_selected_item()
+                    if selected and selected != self._selected_import_service:
+                        self.load_imported_editor(selected)
+                    self.import_edit_service.handle_event(event)
+                    self.import_edit_username.handle_event(event)
+                    self.import_edit_password.handle_event(event)
+                    if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
+                        self.do_imported_update()
                 elif self.state == "GENERATE":
                     self.slider.handle_event(event)
                     for tog in self.gen_toggles.values():
@@ -1511,6 +1700,10 @@ class PasswordManagerApp:
             self.edit_username.update()
             self.edit_password.update()
             self.import_path.update()
+            self.import_del_search.update()
+            self.import_edit_service.update()
+            self.import_edit_username.update()
+            self.import_edit_password.update()
 
             if self.message_timer > 0:
                 self.message_timer -= 1
@@ -1544,7 +1737,12 @@ class PasswordManagerApp:
         if self.state == "IMPORT":
             return [
                 self.import_chrome, self.import_firefox, self.import_browse,
-                self.import_run, self.import_back,
+                self.import_run, self.import_manage, self.import_back,
+            ]
+        if self.state == "IMPORT_MANAGE":
+            return [
+                self.import_edit_save, self.import_edit_show_pw_btn,
+                self.import_del_confirm, self.import_del_copy, self.import_del_back,
             ]
         if self.state == "ABOUT":
             return [self.about_back]
@@ -1660,7 +1858,34 @@ class PasswordManagerApp:
             self.import_path.draw(self.screen)
             self.import_browse.draw(self.screen)
             self.import_run.draw(self.screen)
+            self.import_manage.draw(self.screen)
             self.import_back.draw(self.screen)
+
+        elif self.state == "IMPORT_MANAGE":
+            self.draw_centered(self.screen, "Manage Imported Passwords", self.heading_font, FG_WHITE,
+                               (self.width // 2, 110))
+            self.import_del_search.draw(self.screen)
+            self.import_del_list.draw(self.screen)
+            editor_card = pygame.Rect(
+                self.import_edit_service.rect.x - 10,
+                self.import_del_search.rect.y,
+                self.width - margin - self.import_edit_service.rect.x + 10,
+                self.import_del_confirm.rect.bottom - self.import_del_search.rect.y + 16,
+            )
+            pygame.draw.rect(self.screen, BG_CARD, editor_card, border_radius=12)
+            edit_title = self.body_font.render(
+                "Account details" if self._selected_import_service else "Select an account to edit",
+                True, FG_WHITE if self._selected_import_service else FG_DIM
+            )
+            self.screen.blit(edit_title, (self.import_edit_service.rect.x, self.import_del_search.rect.y + 8))
+            self.import_edit_service.draw(self.screen)
+            self.import_edit_username.draw(self.screen)
+            self.import_edit_password.draw(self.screen)
+            self.import_edit_show_pw_btn.draw(self.screen)
+            self.import_edit_save.draw(self.screen)
+            self.import_del_confirm.draw(self.screen)
+            self.import_del_copy.draw(self.screen)
+            self.import_del_back.draw(self.screen)
 
         elif self.state == "ABOUT":
             panel = pygame.Rect(70, 82, self.width - 140, self.height - 145)

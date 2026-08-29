@@ -79,6 +79,17 @@ def _key(service: str, username: str) -> tuple[str, str]:
     return service.strip().casefold(), username.strip().casefold()
 
 
+def _load_imported(vault):
+    return vault.load_imported_credentials() if hasattr(vault, "load_imported_credentials") else vault.load_credentials()
+
+
+def _save_imported(vault, service, password, username):
+    if hasattr(vault, "save_imported_password"):
+        vault.save_imported_password(service, password, username)
+    else:  # compatibility for lightweight callers/tests
+        vault.save_password(service, password, username)
+
+
 def import_csv(vault, path: str, browser: str | None = None) -> ImportResult:
     """Import new CSV records into ``vault`` with duplicate feedback."""
     result = ImportResult()
@@ -92,7 +103,7 @@ def import_csv(vault, path: str, browser: str | None = None) -> ImportResult:
         return result
 
     try:
-        credentials = vault.load_credentials()
+        credentials = _load_imported(vault)
     except Exception as exc:  # pragma: no cover - defensive for UI callers
         result.errors.append(f"Could not read vault: {exc}")
         return result
@@ -115,7 +126,7 @@ def import_csv(vault, path: str, browser: str | None = None) -> ImportResult:
             result.duplicates += 1
             continue
         try:
-            vault.save_password(service, password, username)
+            _save_imported(vault, service, password, username)
             seen.add(key)
             result.imported += 1
             result.entries.append(record)
@@ -182,7 +193,7 @@ def import_records(vault, records: list[dict[str, str]]) -> ImportResult:
     """Import records returned by ``read_current_browser_passwords``."""
     result = ImportResult()
     try:
-        credentials = vault.load_credentials()
+        credentials = _load_imported(vault)
     except Exception as exc:
         result.errors.append(f"Could not read vault: {exc}")
         return result
@@ -200,7 +211,7 @@ def import_records(vault, records: list[dict[str, str]]) -> ImportResult:
         if _key(service, username) in existing:
             result.duplicates += 1
             continue
-        vault.save_password(service, password, username)
+        _save_imported(vault, service, password, username)
         existing.add(_key(service, username))
         result.imported += 1
         result.entries.append(record)
