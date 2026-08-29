@@ -639,7 +639,7 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
             return False
 
         shortcut_key = pygame.key.name(event.key).lower()
-        target_state = {"m": "DELETE", "g": "GENERATE", "i": "IMPORT", "b": "ABOUT"}.get(shortcut_key)
+        target_state = {"m": "DELETE", "g": "GENERATE", "i": "IMPORT", "a": "ABOUT"}.get(shortcut_key)
         buttons = {
             "DELETE": self.del_btn,
             "GENERATE": self.gen_btn,
