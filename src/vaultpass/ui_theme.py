@@ -5,6 +5,12 @@ import sys
 import pygame
 
 
+# Font objects are created at module import time below, so initialize the
+# subsystem explicitly instead of relying on the caller to initialize Pygame.
+if not pygame.font.get_init():
+    pygame.font.init()
+
+
 BG_DEEP = (24, 24, 38)
 BG_CARD = (36, 36, 54)
 FG_WHITE = (230, 230, 240)
