@@ -873,7 +873,7 @@ class PasswordManagerApp:
             callback=lambda: self.goto("MAIN"), font=self.body_font
         )
         self.import_manage = Button(
-            200, 0, 220, 44, "Manage Imported", color=BG_CARD,
+            0, 0, 220, 44, "Manage Imported", color=BG_CARD,
             text_color=FG_WHITE, callback=lambda: self.goto("IMPORT_MANAGE"),
             font=self.body_font
         )
@@ -1007,19 +1007,32 @@ class PasswordManagerApp:
         self.gen_copy.rect.topleft = (self.gen_button.rect.right + 15, by)
         self.gen_save.rect.topleft = (self.gen_copy.rect.right + 15, by)
         self.gen_back.rect.topright = (w - margin, by)
+        import_panel_w = min(760, w - 2 * margin)
+        import_panel_left = (w - import_panel_w) // 2
         import_top = 155
-        self.import_chrome.rect.topleft = (cx - 160, import_top)
-        self.import_firefox.rect.topleft = (cx + 10, import_top)
-        self.import_path.rect.topleft = (cx - 260, import_top + 78)
-        path_width = max(260, min(520, w - 2 * margin - 150))
+        import_selector_w = min(320, import_panel_w - 40)
+        selector_gap = 16
+        browser_btn_w = (import_selector_w - selector_gap) // 2
+        self.import_chrome.rect.size = (browser_btn_w, 40)
+        self.import_firefox.rect.size = (browser_btn_w, 40)
+        self.import_chrome.rect.topleft = (
+            cx - (browser_btn_w * 2 + selector_gap) // 2, import_top
+        )
+        self.import_firefox.rect.topleft = (
+            self.import_chrome.rect.right + selector_gap, import_top
+        )
+        path_gap = 12
+        browse_w = 110
+        path_width = max(220, import_panel_w - 40 - browse_w - path_gap)
+        self.import_path.rect.topleft = (import_panel_left + 20, import_top + 78)
         self.import_path.rect.size = (path_width, 44)
         self.import_browse.rect.topleft = (self.import_path.rect.right + 12, self.import_path.rect.top)
-        self.import_run.rect.topleft = (cx - 140, self.import_path.rect.bottom + 34)
+        self.import_run.rect.size = (150, 44)
+        self.import_run.rect.centerx = cx
         self.import_back.rect.topright = (w - margin, h - margin - 44)
         self.import_manage.rect.size = (self.import_manage.rect.width, self.import_back.rect.height)
         self.import_manage.rect.left = margin
         self.import_manage.rect.top = self.import_run.rect.bottom + 18
-        self.import_run.rect.centerx = cx
         self.about_back.rect.size = (140, 44)
         self.about_back.rect.bottomright = (w - margin, h - margin)
 
@@ -1549,7 +1562,7 @@ class PasswordManagerApp:
         shortcuts = {
             pygame.K_m: self.del_btn,
             pygame.K_g: self.gen_btn,
-            pygame.K_a: self.import_btn,
+            pygame.K_i: self.import_btn,
             pygame.K_b: self.about_btn,
             pygame.K_q: self.quit_btn,
         }
@@ -1795,6 +1808,13 @@ class PasswordManagerApp:
             self.gen_back.draw(self.screen)
 
         elif self.state == "IMPORT":
+            import_panel = pygame.Rect(
+                (self.width - min(760, self.width - 80)) // 2,
+                92,
+                min(760, self.width - 80),
+                340,
+            )
+            pygame.draw.rect(self.screen, BG_CARD, import_panel, border_radius=14)
             self.draw_centered(
                 self.screen, "Import Browser Passwords", self.heading_font, FG_WHITE,
                 (self.width // 2, 110)
