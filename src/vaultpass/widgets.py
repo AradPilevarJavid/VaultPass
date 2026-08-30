@@ -1,7 +1,16 @@
 """Reusable Pygame widgets used by the VaultPass screens."""
 
+import unicodedata
+
 import pygame
 import pyperclip
+
+try:
+    import arabic_reshaper
+    from bidi.algorithm import get_display
+except ImportError:  # Keep the UI usable when optional shaping packages are absent.
+    arabic_reshaper = None
+    get_display = None
 
 from .ui_theme import (
     ACCENT_BLUE,
@@ -17,8 +26,37 @@ from .ui_theme import (
 )
 
 
+def _contains_rtl(text):
+    """Return whether *text* contains right-to-left script characters."""
+    return any(
+        unicodedata.bidirectional(char) in {"R", "AL", "AN"}
+        for char in str(text)
+    )
+
+
+is_rtl_text = _contains_rtl
+
+
+def shape_rtl_text(text):
+    """Shape Arabic/Persian characters and reorder them for Pygame rendering.
+
+    The value returned by :class:`TextInput` remains in logical Unicode order;
+    shaping is only a presentation concern.  If the optional dependencies are
+    unavailable, returning the original text is preferable to rejecting input.
+    """
+    text = str(text)
+    if not text or not _contains_rtl(text):
+        return text
+    if arabic_reshaper is None or get_display is None:
+        return text
+    return get_display(arabic_reshaper.reshape(text))
+
+
 class TextInput:
-    def __init__(self, x, y, w, h, placeholder="", password=False, font=FONT_BODY, max_length=None):
+    def __init__(
+        self, x, y, w, h, placeholder="", password=False, font=FONT_BODY,
+        max_length=None, rtl=None,
+    ):
         self.rect = pygame.Rect(x, y, w, h)
         self.text = ""
         self.placeholder = placeholder
@@ -30,9 +68,34 @@ class TextInput:
         self.sel_anchor = None
         self.font = font
         self.max_length = max_length
+        # None enables automatic direction detection; callers can force either
+        # direction with True/False when a field has a known writing direction.
+        self.rtl = rtl
 
     def _display_string(self):
         return "•" * len(self.text) if self.password else self.text
+
+    def _is_rtl(self):
+        return bool(self.rtl) if self.rtl is not None else _contains_rtl(self.text)
+
+    def _render_string(self, text=None):
+        value = self._display_string() if text is None else str(text)
+        return shape_rtl_text(value) if self._is_rtl() and not self.password else value
+
+    def _text_x(self, rendered):
+        if self._is_rtl() and self.text:
+            return self.rect.right - 8 - rendered.get_width()
+        return self.rect.x + 8
+
+    def _caret_x(self, index, display=None):
+        display = self._display_string() if display is None else display
+        prefix = display[:index]
+        rendered_prefix = self.font.render(
+            self._render_string(prefix), True, FG_WHITE
+        )
+        if self._is_rtl() and self.text:
+            return self.rect.right - 8 - rendered_prefix.get_width()
+        return self.rect.x + 8 + rendered_prefix.get_width()
 
     def _selection_range(self):
         if self.sel_anchor is None:
@@ -54,9 +117,10 @@ class TextInput:
 
     def _index_from_x(self, mouse_x):
         display = self._display_string()
-        rel, best_i, best_dist = mouse_x - (self.rect.x + 8), 0, float("inf")
+        best_i, best_dist = 0, float("inf")
         for i in range(len(display) + 1):
-            dist = abs(rel - self.font.size(display[:i])[0])
+            caret_x = self._caret_x(i, display)
+            dist = abs(mouse_x - caret_x)
             if dist < best_dist:
                 best_dist, best_i = dist, i
         return best_i
@@ -94,15 +158,17 @@ class TextInput:
                     self.sel_anchor = None
             elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
                 direction = -1 if event.key == pygame.K_LEFT else 1
+                if self._is_rtl():
+                    direction *= -1
                 if shift and self.sel_anchor is None:
                     self.sel_anchor = self.cursor
                 self.cursor = max(0, min(len(self.text), self.cursor + direction))
                 if not shift:
                     self.sel_anchor = None
             elif event.key == pygame.K_HOME:
-                self.cursor, self.sel_anchor = 0, None
+                self.cursor, self.sel_anchor = (len(self.text) if self._is_rtl() else 0), None
             elif event.key == pygame.K_END:
-                self.cursor, self.sel_anchor = len(self.text), None
+                self.cursor, self.sel_anchor = (0 if self._is_rtl() else len(self.text)), None
             elif event.key == pygame.K_BACKSPACE:
                 if not self._delete_selection() and self.cursor > 0:
                     self.text = self.text[:self.cursor - 1] + self.text[self.cursor:]
@@ -130,7 +196,7 @@ class TextInput:
         color = BG_CARD if not self.active else (50, 50, 70)
         pygame.draw.rect(surface, color, self.rect, border_radius=8)
         pygame.draw.rect(surface, ACCENT_BLUE if self.active else FG_DIM, self.rect, 2, border_radius=8)
-        display = self._display_string()
+        display = self._render_string()
         text_surf = self.font.render(
             self.placeholder if not self.text and not self.active else display,
             True, FG_DIM if not self.text and not self.active else FG_WHITE,
@@ -138,14 +204,16 @@ class TextInput:
         old_clip = surface.get_clip()
         surface.set_clip(self.rect)
         text_y = self.rect.y + (self.rect.h - text_surf.get_height()) // 2
+        text_x = self._text_x(text_surf)
         rng = self._selection_range()
         if self.active and rng:
-            x1 = self.rect.x + 8 + self.font.size(display[:rng[0]])[0]
-            x2 = self.rect.x + 8 + self.font.size(display[:rng[1]])[0]
+            x1 = self._caret_x(rng[0])
+            x2 = self._caret_x(rng[1])
+            x1, x2 = min(x1, x2), max(x1, x2)
             pygame.draw.rect(surface, ACCENT_BLUE, (x1, self.rect.y + 6, x2 - x1, self.rect.h - 12))
-        surface.blit(text_surf, (self.rect.x + 8, text_y))
+        surface.blit(text_surf, (text_x, text_y))
         if self.active and self.cursor_visible:
-            cursor_x = self.rect.x + 8 + self.font.size(display[:self.cursor])[0]
+            cursor_x = self._caret_x(self.cursor)
             pygame.draw.line(surface, FG_WHITE, (cursor_x, self.rect.y + 8),
                              (cursor_x, self.rect.y + self.rect.h - 8), 2)
         surface.set_clip(old_clip)
