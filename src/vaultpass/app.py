@@ -369,12 +369,19 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
         w, h = self.width, self.height
         cx = w // 2
         margin = 40
-        gap = 55
+        # Keep a dedicated strip for transient messages and the footer. All
+        # forms fit between that strip and the title, including when snapped.
+        title_top = min(30, h // 25)
+        self.title_pos = (cx, title_top + self.title_font.get_height() // 2)
+        content_top = title_top + self.title_font.get_height() + 14
+        content_bottom = h - 62
+        nav_top = content_bottom - 44
+        self.form_heading_y = min(120, content_top + self.heading_font.get_height() // 2
+                                  + (h - MIN_HEIGHT) // 8)
+        form_top = self.form_heading_y + self.heading_font.get_height() // 2 + 12
 
-        card_w, card_h = 400, 320
-        self.card_rect = pygame.Rect(cx - card_w // 2, 200, card_w, card_h)
-        self.title_pos = (cx, 30 + self.title_font.get_height() // 2)
-        self.subtitle_y = self.card_rect.top + 10
+        self.card_rect = pygame.Rect(0, 0, 400, 280)
+        self.card_rect.center = (cx, (content_top + content_bottom) // 2)
 
         self.master_input.rect.size = (300, 44)
         self.master_input.rect.centerx = cx
@@ -397,16 +404,18 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
         self.create_shortcut_btn.rect.top = self.login_btn.rect.bottom + 5
 
         btn_w, btn_h = 240, 50
-        start_y = 180
-        spacing = 25
         btns = [self.del_btn, self.gen_btn, self.import_btn, self.about_btn, self.quit_btn]
+        available = content_bottom - content_top
+        spacing = min(25, (available - len(btns) * btn_h) // (len(btns) + 1))
+        stack_height = len(btns) * btn_h + (len(btns) - 1) * spacing
+        start_y = content_top + (available - stack_height) // 2
         for i, btn in enumerate(btns):
             btn.rect.size = (btn_w, btn_h)
             btn.rect.centerx = cx
             btn.rect.top = start_y + i * (btn_h + spacing)
 
         left_col = cx - 200
-        self.add_service.rect.topleft = (left_col, 180)
+        self.add_service.rect.topleft = (left_col, form_top + min(32, (h - MIN_HEIGHT) // 4))
         self.add_service.rect.size = (320, 44)
 
         self.add_username.rect.topleft = (left_col, self.add_service.rect.bottom + 16)
@@ -424,53 +433,22 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
         self.add_back.rect.topleft = (left_col + 160, self.add_password.rect.bottom + 30)
         self.add_back.rect.size = (140, 44)
 
-        manage_top = 140
-        manage_gap = 24
-        list_w = max(230, int((w - 2 * margin - manage_gap) * 0.38))
-        editor_x = margin + list_w + manage_gap
-        editor_w = w - margin - editor_x
+        self._layout_management(margin, content_bottom)
 
-        self.del_search.rect.topleft = (margin, manage_top)
-        self.del_search.rect.size = (list_w, 36)
-
-        list_top = self.del_search.rect.bottom + 10
-        list_height = h - list_top - 70
-        self.del_list.rect = pygame.Rect(margin, list_top, list_w, list_height)
-        self.del_list.item_height = 56
-
-        field_w = max(220, editor_w - 20)
-        field_x = editor_x + 10
-        field_y = manage_top + 35
-        self.edit_service.rect = pygame.Rect(field_x, field_y, field_w, 44)
-        self.edit_username.rect = pygame.Rect(field_x, self.edit_service.rect.bottom + 14, field_w, 44)
-        self.edit_password.rect = pygame.Rect(
-            field_x, self.edit_username.rect.bottom + 14, max(140, field_w - 70), 44
-        )
-        self.edit_show_pw_btn.rect = pygame.Rect(
-            self.edit_password.rect.right + 10, self.edit_password.rect.y, 60, 44
-        )
-
-        action_y = self.edit_password.rect.bottom + 24
-        self.edit_save.rect = pygame.Rect(field_x, action_y, 150, 44)
-        self.edit_save_new.rect = pygame.Rect(field_x + 165, action_y, 150, 44)
-        self.del_copy.rect = pygame.Rect(field_x, action_y + 58, 150, 44)
-        self.del_confirm.rect = pygame.Rect(field_x + 165, action_y + 58, 140, 44)
-
-        by = h - margin - 44
-        self.del_back.rect.size = (140, 44)
-        self.del_back.rect.topright = (w - margin, by)
-
-        y = 110
-
-        self.length_label_pos = (margin, y + 25)
-        y += 25
-        self.slider.rect.topleft = (margin, y + 25)
+        y = form_top
+        label_step = self.body_font.get_height() + 4
+        # The slider, toggles, result and meter keep their full size. Only
+        # the space between them contracts as the navigation row moves up.
+        fixed_height = 3 * label_step + 6 + 16 + 34 + self.mono_font.get_height() + 20
+        gap = min(55, (nav_top - y - fixed_height) // 4)
+        self.length_label_pos = (margin, y)
+        self.slider.rect.topleft = (margin, y + label_step + 6)
         self.slider.rect.size = (w - 2 * margin - 90, 16)
         self.slider.update_handle_pos()
         y = self.slider.rect.bottom + gap
 
         self.include_label_pos = (margin, y)
-        y += 25
+        y += label_step
         toggle_w, toggle_gap = 110, 15
         for i, key in enumerate(["upper", "lower", "digits", "punctuation"]):
             btn = self.gen_toggles[key]
@@ -479,21 +457,20 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
         y += 34 + gap
 
         self.result_label_pos = (margin, y)
-        y += 25
+        y += label_step
         self.result_text_y = y
-        y += self.body_font.get_height() + gap
+        y += self.mono_font.get_height() + gap
 
         self.strength_meter.rect.topleft = (margin, y)
         self.strength_meter.rect.size = (w - 2 * margin - 90, 20)
 
-        by = h - margin - 44
-        self.gen_button.rect.topleft = (margin, by)
-        self.gen_copy.rect.topleft = (self.gen_button.rect.right + 15, by)
-        self.gen_save.rect.topleft = (self.gen_copy.rect.right + 15, by)
-        self.gen_back.rect.topright = (w - margin, by)
+        self.gen_button.rect.topleft = (margin, nav_top)
+        self.gen_copy.rect.topleft = (self.gen_button.rect.right + 15, nav_top)
+        self.gen_save.rect.topleft = (self.gen_copy.rect.right + 15, nav_top)
+        self.gen_back.rect.topright = (w - margin, nav_top)
         import_panel_w = min(760, w - 2 * margin)
         import_panel_left = (w - import_panel_w) // 2
-        import_top = 155
+        import_top = form_top + self.small_font.get_height() + 12
         import_selector_w = min(320, import_panel_w - 40)
         selector_gap = 16
         browser_btn_w = (import_selector_w - selector_gap) // 2
@@ -508,41 +485,96 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
         path_gap = 12
         browse_w = 110
         path_width = max(220, import_panel_w - 40 - browse_w - path_gap)
-        self.import_path.rect.topleft = (import_panel_left + 20, import_top + 78)
+        import_gap = min(32, max(10, (nav_top - import_top - 160) // 3))
+        self.import_path.rect.topleft = (import_panel_left + 20, self.import_chrome.rect.bottom + import_gap)
         self.import_path.rect.size = (path_width, 44)
         self.import_browse.rect.topleft = (self.import_path.rect.right + 12, self.import_path.rect.top)
-        self.import_run.rect.topleft = (import_panel_left + 60, self.import_path.rect.bottom + 30)
+        self.import_run.rect.top = self.import_path.rect.bottom + import_gap
         self.import_run.rect.centerx = cx
+        panel_top = self.form_heading_y - self.heading_font.get_height() // 2 - 8
+        self.import_panel = pygame.Rect(import_panel_left, panel_top, import_panel_w,
+                                        self.import_run.rect.bottom + 12 - panel_top)
         self.import_back.rect.size = (120, 44)
-        self.import_back.rect.bottomright = (w - margin, h - margin)
+        self.import_back.rect.bottomright = (w - margin, content_bottom)
         self.import_manage.rect.size = (self.import_manage.rect.width, 44)
         self.import_manage.rect.bottomleft = (margin, self.import_back.rect.bottom)
         self.about_back.rect.size = (140, 44)
-        self.about_back.rect.bottomright = (w - margin, h - margin)
+        self.about_back.rect.bottomright = (w - margin, content_bottom)
+        self.about_panel = pygame.Rect(margin, content_top, w - 2 * margin,
+                                       nav_top - 8 - content_top)
 
         self.status_pos = (cx, h - 40)
 
-        self.del_list._clamp_scroll()
-        self.import_del_search.rect.topleft = (margin, manage_top)
-        self.import_del_search.rect.size = (list_w, 36)
-        import_list_top = self.import_del_search.rect.bottom + 10
-        self.import_del_list.rect = pygame.Rect(margin, import_list_top, list_w, list_height)
-        self.import_del_list.item_height = 56
-        import_editor_x = editor_x
-        import_field_x = import_editor_x + 10
-        import_field_w = max(220, editor_w - 20)
-        import_field_y = manage_top + 35
-        self.import_edit_service.rect = pygame.Rect(import_field_x, import_field_y, import_field_w, 44)
-        self.import_edit_username.rect = pygame.Rect(import_field_x, self.import_edit_service.rect.bottom + 14, import_field_w, 44)
-        self.import_edit_password.rect = pygame.Rect(import_field_x, self.import_edit_username.rect.bottom + 14, max(140, import_field_w - 70), 44)
-        self.import_edit_show_pw_btn.rect = pygame.Rect(self.import_edit_password.rect.right + 10, self.import_edit_password.rect.y, 60, 44)
-        import_action_y = self.import_edit_password.rect.bottom + 24
-        self.import_edit_save.rect = pygame.Rect(import_field_x, import_action_y, 150, 44)
-        self.import_del_copy.rect = pygame.Rect(import_field_x, import_action_y + 58, 150, 44)
-        self.import_del_confirm.rect = pygame.Rect(import_field_x + 165, import_action_y + 58, 140, 44)
-        self.import_del_back.rect.size = (140, 44)
-        self.import_del_back.rect.topright = (w - margin, by)
-        self.import_del_list._clamp_scroll()
+    def _management_controls(self, imported):
+        if imported:
+            return (
+                self.import_del_search, self.import_del_list, self.import_del_back,
+                (self.import_edit_service, self.import_edit_username, self.import_edit_password),
+                self.import_edit_show_pw_btn,
+                ((self.import_edit_save,), (self.import_del_copy, self.import_del_confirm)),
+            )
+        return (
+            self.del_search, self.del_list, self.del_back,
+            (self.edit_service, self.edit_username, self.edit_password),
+            self.edit_show_pw_btn,
+            ((self.edit_save, self.edit_save_new), (self.del_copy, self.del_confirm)),
+        )
+
+    def _layout_management(self, margin, bottom):
+        top = 140
+        list_w = max(230, int((self.width - 2 * margin - 24) * 0.38))
+        editor_x = margin + list_w + 24
+        editor_w = self.width - margin - editor_x
+        # Fit three fields and two action rows above the status area.
+        field_x, field_w = editor_x + 10, editor_w - 20
+        first_y = top + 35
+        available = bottom - 12 - first_y
+        row_h = min(44, (available - 4 * 8) // 5)
+        gap = min(14, (available - 5 * row_h) // 4)
+        row_step = row_h + gap
+        self.management_card = pygame.Rect(editor_x, top, editor_w, 35 + 4 * row_step + row_h + 12)
+
+        for imported in (False, True):
+            search, listing, back, fields, show, actions = self._management_controls(imported)
+            search.rect = pygame.Rect(margin, top, list_w, 36)
+            # Keep navigation below the list, entirely outside the editor.
+            back.rect = pygame.Rect(margin, bottom - 44, 140, 44)
+            list_top = search.rect.bottom + 10
+            listing.rect = pygame.Rect(margin, list_top, list_w, back.rect.top - 10 - list_top)
+            listing._clamp_scroll()
+
+            for row, field in enumerate(fields):
+                field.rect = pygame.Rect(field_x, first_y + row * row_step, field_w, row_h)
+            password_rect = fields[-1].rect
+            password_rect.width -= 70
+            show.rect = pygame.Rect(password_rect.right + 10, password_rect.y, 60, row_h)
+            action_w = min(150, (field_w - 15) // 2)
+            for row, buttons in enumerate(actions, start=len(fields)):
+                for col, button in enumerate(buttons):
+                    button.rect = pygame.Rect(
+                        field_x + col * (action_w + 15), first_y + row * row_step, action_w, row_h
+                    )
+
+    def _draw_management(self, imported):
+        search, listing, back, fields, show, actions = self._management_controls(imported)
+        title = "Manage Imported Passwords" if imported else "Manage Saved Passwords"
+        self.draw_centered(self.screen, title, self.heading_font, FG_WHITE, (self.width // 2, 110))
+        search.draw(self.screen)
+        listing.draw(self.screen)
+        pygame.draw.rect(self.screen, BG_CARD, self.management_card, border_radius=12)
+        selected = self._selected_import_service if imported else self._selected_service
+        edit_title = self.body_font.render(
+            "Account details" if selected else "Select an account to edit",
+            True, FG_WHITE if selected else FG_DIM,
+        )
+        self.screen.blit(edit_title, (fields[0].rect.x, self.management_card.top + 8))
+        for field in fields:
+            field.draw(self.screen)
+        show.draw(self.screen)
+        for buttons in actions:
+            for button in buttons:
+                button.draw(self.screen)
+        back.draw(self.screen)
 
     def goto(self, state):
         self.state = state
@@ -731,8 +763,17 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
                     if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
                         self.do_import()
 
-                for btn in self._state_buttons():
-                    btn.handle_event(event)
+                buttons = self._state_buttons()
+                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    # Dispatch to the topmost hit only. A navigation click
+                    # must never also activate a destructive action beneath it.
+                    for btn in reversed(buttons):
+                        if btn.is_clicked(event.pos):
+                            btn.handle_event(event)
+                            break
+                else:
+                    for btn in buttons:
+                        btn.handle_event(event)
 
             self._apply_pending_snap()
 
@@ -832,7 +873,7 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
 
         elif self.state == "ADD":
             self.draw_centered(self.screen, "Add New Password", self.heading_font, FG_WHITE,
-                               (self.width // 2, 120))
+                               (self.width // 2, self.form_heading_y))
             self.add_service.draw(self.screen)
             self.add_username.draw(self.screen)
             self.add_password.draw(self.screen)
@@ -840,36 +881,12 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
             self.add_save.draw(self.screen)
             self.add_back.draw(self.screen)
 
-        elif self.state == "DELETE":
-            self.draw_centered(self.screen, "Manage Saved Passwords", self.heading_font, FG_WHITE,
-                               (self.width // 2, 110))
-            self.del_search.draw(self.screen)
-            self.del_list.draw(self.screen)
-            editor_card = pygame.Rect(
-                self.edit_service.rect.x - 10,
-                self.del_search.rect.y,
-                self.width - margin - self.edit_service.rect.x + 10,
-                self.del_confirm.rect.bottom - self.del_search.rect.y + 16,
-            )
-            pygame.draw.rect(self.screen, BG_CARD, editor_card, border_radius=12)
-            edit_title = self.body_font.render(
-                "Account details" if self._selected_service else "Select an account to edit",
-                True, FG_WHITE if self._selected_service else FG_DIM
-            )
-            self.screen.blit(edit_title, (self.edit_service.rect.x, self.del_search.rect.y + 8))
-            self.edit_service.draw(self.screen)
-            self.edit_username.draw(self.screen)
-            self.edit_password.draw(self.screen)
-            self.edit_show_pw_btn.draw(self.screen)
-            self.edit_save.draw(self.screen)
-            self.edit_save_new.draw(self.screen)
-            self.del_confirm.draw(self.screen)
-            self.del_copy.draw(self.screen)
-            self.del_back.draw(self.screen)
+        elif self.state in ("DELETE", "IMPORT_MANAGE"):
+            self._draw_management(imported=self.state == "IMPORT_MANAGE")
 
         elif self.state == "GENERATE":
             self.draw_centered(self.screen, "Generate Password", self.heading_font, FG_WHITE,
-                               (self.width // 2, 120))
+                               (self.width // 2, self.form_heading_y))
 
             self.screen.blit(self.body_font.render("Length:", True, FG_WHITE), self.length_label_pos)
             self.slider.draw(self.screen)
@@ -890,22 +907,16 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
             self.gen_back.draw(self.screen)
 
         elif self.state == "IMPORT":
-            import_panel = pygame.Rect(
-                (self.width - min(760, self.width - 80)) // 2,
-                92,
-                min(760, self.width - 80),
-                340,
-            )
-            pygame.draw.rect(self.screen, BG_CARD, import_panel, border_radius=14)
+            pygame.draw.rect(self.screen, BG_CARD, self.import_panel, border_radius=14)
             self.draw_centered(
                 self.screen, "Import Browser Passwords", self.heading_font, FG_WHITE,
-                (self.width // 2, 110)
+                (self.width // 2, self.form_heading_y)
             )
             hint = self.small_font.render(
                 "Export passwords as CSV from Chrome or Firefox, then select the file.",
                 True, FG_DIM,
             )
-            self.screen.blit(hint, hint.get_rect(center=(self.width // 2, 140)))
+            self.screen.blit(hint, hint.get_rect(midbottom=(self.width // 2, self.import_chrome.rect.top - 6)))
             self.import_chrome.draw(self.screen)
             self.import_firefox.draw(self.screen)
             self.import_path.draw(self.screen)
@@ -914,41 +925,16 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
             self.import_manage.draw(self.screen)
             self.import_back.draw(self.screen)
 
-        elif self.state == "IMPORT_MANAGE":
-            self.draw_centered(self.screen, "Manage Imported Passwords", self.heading_font, FG_WHITE,
-                               (self.width // 2, 110))
-            self.import_del_search.draw(self.screen)
-            self.import_del_list.draw(self.screen)
-            editor_card = pygame.Rect(
-                self.import_edit_service.rect.x - 10,
-                self.import_del_search.rect.y,
-                self.width - margin - self.import_edit_service.rect.x + 10,
-                self.import_del_confirm.rect.bottom - self.import_del_search.rect.y + 16,
-            )
-            pygame.draw.rect(self.screen, BG_CARD, editor_card, border_radius=12)
-            edit_title = self.body_font.render(
-                "Account details" if self._selected_import_service else "Select an account to edit",
-                True, FG_WHITE if self._selected_import_service else FG_DIM
-            )
-            self.screen.blit(edit_title, (self.import_edit_service.rect.x, self.import_del_search.rect.y + 8))
-            self.import_edit_service.draw(self.screen)
-            self.import_edit_username.draw(self.screen)
-            self.import_edit_password.draw(self.screen)
-            self.import_edit_show_pw_btn.draw(self.screen)
-            self.import_edit_save.draw(self.screen)
-            self.import_del_confirm.draw(self.screen)
-            self.import_del_copy.draw(self.screen)
-            self.import_del_back.draw(self.screen)
 
         elif self.state == "ABOUT":
-            panel = pygame.Rect(70, 82, self.width - 140, self.height - 145)
+            panel = self.about_panel
             pygame.draw.rect(self.screen, BG_CARD, panel, border_radius=14)
             content_top = panel.top + 16
-            content_bottom = panel.bottom - 62
+            content_bottom = panel.bottom - 16
             y = content_top - self.about_scroll
             old_clip = self.screen.get_clip()
             self.screen.set_clip(
-                pygame.Rect(panel.left, panel.top, panel.width, panel.height - 52)
+                pygame.Rect(panel.left, content_top, panel.width, content_bottom - content_top)
             )
             for kind, text in ABOUT_LINES:
                 if kind == "rule":

@@ -89,11 +89,34 @@ def run_activation_gate() -> bool:
     dim = (140, 140, 160)
     blue = (100, 140, 255)
     red = (255, 70, 85)
-    field = pygame.Rect(110, 145, 400, 46)
-    button = pygame.Rect(220, 220, 180, 46)
+    title = title_font.render("VaultPass", True, blue)
+    heading = body_font.render("Enter activation password to continue", True, white)
+    error = small_font.render("Incorrect activation password", True, red)
+    footer = small_font.render(_FOOTER_TEXT, True, (125, 125, 145))
+    label = body_font.render("Activate", True, white)
+    title_rect, heading_rect = title.get_rect(), heading.get_rect()
+    error_rect, footer_rect = error.get_rect(), footer.get_rect()
+    field = pygame.Rect(0, 0, 400, 46)
+    button = pygame.Rect(0, 0, 180, 46)
+
+    def layout() -> None:
+        width, height = screen.get_size()
+        footer_rect.midbottom = (width // 2, height - 8)
+        field.width = min(400, width - 48)
+        # Reserve the error row even before a failed attempt so the button stays put.
+        rows = (title_rect, heading_rect, field, button, error_rect)
+        available = footer_rect.top - 8
+        row_height = sum(rect.height for rect in rows)
+        gap = min(20, max(0, (available - row_height) // (len(rows) + 1)))
+        y = (available - row_height - gap * (len(rows) - 1)) // 2
+        for rect in rows:
+            rect.midtop = (width // 2, y)
+            y = rect.bottom + gap
+
+    layout()
     password = ""
     active = True
-    message = ""
+    show_error = False
     running = True
 
     while running:
@@ -105,45 +128,39 @@ def run_activation_gate() -> bool:
                 screen = pygame.display.set_mode(
                     (max(500, event.w), max(300, event.h)), pygame.RESIZABLE
                 )
-                field.centerx = screen.get_width() // 2
-                button.centerx = screen.get_width() // 2
+                layout()
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 active = field.collidepoint(event.pos)
                 if button.collidepoint(event.pos):
                     if activate(password):
                         return True
-                    message = "Incorrect activation password"
+                    show_error = True
             elif event.type == pygame.KEYDOWN and active:
                 if event.key == pygame.K_BACKSPACE:
                     password = password[:-1]
                 elif event.key == pygame.K_RETURN:
                     if activate(password):
                         return True
-                    message = "Incorrect activation password"
+                    show_error = True
                 elif event.unicode and event.unicode.isprintable() and len(password) < 128:
                     password += event.unicode
 
         screen.fill(background)
-        title = title_font.render("VaultPass", True, blue)
-        screen.blit(title, title.get_rect(center=(screen.get_width() // 2, 55)))
-        heading = body_font.render("Enter activation password to continue", True, white)
-        screen.blit(heading, heading.get_rect(center=(screen.get_width() // 2, 100)))
+        screen.blit(title, title_rect)
+        screen.blit(heading, heading_rect)
         pygame.draw.rect(screen, card, field, border_radius=8)
         pygame.draw.rect(screen, blue if active else dim, field, 2, border_radius=8)
         masked = body_font.render("•" * len(password) or "Activation password", True,
                                   white if password else dim)
-        screen.blit(masked, (field.x + 10, field.y + 11))
+        visible = masked.get_rect()
+        visible.width = min(visible.width, field.width - 20)
+        visible.right = masked.get_width()
+        screen.blit(masked, (field.x + 10, field.centery - visible.height // 2), visible)
         pygame.draw.rect(screen, blue, button, border_radius=8)
-        label = body_font.render("Activate", True, white)
         screen.blit(label, label.get_rect(center=button.center))
-        if message:
-            error = small_font.render(message, True, red)
-            screen.blit(error, error.get_rect(center=(screen.get_width() // 2, 295)))
-        footer = small_font.render(_FOOTER_TEXT, True, (125, 125, 145))
-        screen.blit(
-            footer,
-            footer.get_rect(center=(screen.get_width() // 2, screen.get_height() - 16)),
-        )
+        if show_error:
+            screen.blit(error, error_rect)
+        screen.blit(footer, footer_rect)
         pygame.display.flip()
 
     pygame.quit()
