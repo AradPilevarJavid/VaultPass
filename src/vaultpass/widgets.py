@@ -282,6 +282,8 @@ class Slider:
         elif event.type == pygame.MOUSEBUTTONUP: self.dragging = False
         elif event.type == pygame.MOUSEMOTION and self.dragging: self._set_from_mouse(event.pos[0])
     def _set_from_mouse(self, mouse_x):
+        if self.rect.width <= 0:
+            return
         rel = max(self.rect.x, min(mouse_x, self.rect.right))
         self.value = max(self.min, min(self.max, int(self.min + (rel - self.rect.x) / self.rect.width * (self.max - self.min))))
         self.update_handle_pos()
@@ -323,14 +325,15 @@ class ScrollableList:
         elif event.type == pygame.MOUSEMOTION and self.scrollbar_dragging: self._scrollbar_move(event.pos[1])
     def _scrollbar_rect(self):
         total = len(self.items) * self.item_height
-        if total <= self.rect.height: return pygame.Rect(0, 0, 0, 0)
-        bar_h = max(20, self.rect.height * self.rect.height / total)
+        if not 0 < self.rect.height < total: return pygame.Rect(0, 0, 0, 0)
+        bar_h = min(self.rect.height, max(20, self.rect.height * self.rect.height / total))
         y = self.rect.y + (self.scroll / (total - self.rect.height) if total > self.rect.height else 0) * (self.rect.height - bar_h)
         return pygame.Rect(self.rect.right - 8, y, 8, bar_h)
     def _scrollbar_move(self, mouse_y):
         total = len(self.items) * self.item_height
-        if total <= self.rect.height: return
-        bar_h = max(20, self.rect.height * self.rect.height / total)
+        bar_h = self._scrollbar_rect().height
+        if not 0 < bar_h < self.rect.height:
+            return
         rel = max(self.rect.y, min(mouse_y - bar_h / 2, self.rect.bottom - bar_h))
         self.scroll = int((rel - self.rect.y) / (self.rect.height - bar_h) * (total - self.rect.height)); self._clamp_scroll()
     def draw(self, surface):
