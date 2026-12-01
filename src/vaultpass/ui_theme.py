@@ -38,14 +38,11 @@ FOOTER_COLOR = (125, 125, 145)
 ABOUT_LINES = (
     ("title", "About VaultPass"),
     ("subtitle", "Internal Password Manager"),
-    ("body", "VaultPass is an internal password management application developed"),
-    ("body", "for Navid Morgh to provide a simple and secure way to store and"),
-    ("body", "manage company credentials."),
+    ("body", "VaultPass is a password management application built to provide"),
+    ("body", "a simple and secure way to store and manage credentials."),
     ("body", "All vault data is stored locally and encrypted. Credentials are"),
     ("body", "decrypted only while the vault is unlocked."),
     ("rule", ""),
-    ("heading", "Developed for"),
-    ("body", "Navid Morgh"),
     ("heading", "Developed by"),
     ("body", "Arad Pilevar Javid"),
     ("body", "Software Developer, Data scientist, Network engineer"),
@@ -61,15 +58,9 @@ ABOUT_LINES = (
     ("heading", "Technology"),
     ("body", "Python   •   Pygame   •   Cryptography   •   Pyperclip"),
     ("rule", ""),
-    ("heading", "Access"),
-    ("body", "This application is intended exclusively for"),
-    ("body", "authorized Navid Morgh personnel."),
-    ("body", "Unauthorized distribution or use is not permitted."),
-    ("rule", ""),
     ("heading", "Version"),
     ("body", "VaultPass v1.0.0"),
     ("body", "© 2026 Arad Pilevar Javid"),
-    ("body", "Internal use — Navid Morgh"),
 )
 
 

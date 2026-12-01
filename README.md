@@ -1,6 +1,6 @@
 # VaultPass
 
-VaultPass is a desktop password manager built with Python and Pygame. It is currently intended for authorized Navid Morgh personnel. Credentials are stored locally in an encrypted vault; VaultPass does not currently synchronize passwords to a server or provide online account login.
+VaultPass is a desktop password manager built with Python and Pygame. Credentials are stored locally in an encrypted vault; VaultPass does not currently synchronize passwords to a server or provide online account login.
 
 ![VaultPass demo](vaultpass_demo.gif)
 
