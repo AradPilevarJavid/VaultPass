@@ -3,6 +3,9 @@ master.json
 passwords.json
 *.db
 *.sqlite3
+# Synthetic test fixtures are intentionally tracked.
+!fixtures/vaults/**/master.json
+!fixtures/vaults/**/passwords.json
 
 # Python environment and cache
 venv/
