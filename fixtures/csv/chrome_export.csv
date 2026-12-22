@@ -1,0 +1,5 @@
+name,url,username,password
+GitHub,https://github.com,ada,synthetic-csv-pw-1
+GitHub,https://github.com,ada,synthetic-csv-duplicate
+Example Mail,https://mail.example.com/inbox,grace,synthetic-csv-pw-2
+NoPassword,https://nopass.example.com,bob,

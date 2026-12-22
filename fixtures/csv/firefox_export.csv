@@ -1,0 +1,4 @@
+﻿url,username,password
+https://news.example.com,linus,synthetic-ff-pw-1
+https://news.example.com/,linus,synthetic-ff-pw-2
+https://empty.example,ghost,

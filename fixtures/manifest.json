@@ -1,0 +1,298 @@
+{
+  "csv": {
+    "chrome_export.csv": {
+      "bom": false,
+      "browser": "chrome",
+      "duplicates": 1,
+      "entries": [
+        {
+          "browser": "chrome",
+          "password": "synthetic-csv-pw-1",
+          "service": "GitHub",
+          "url": "https://github.com",
+          "username": "ada"
+        },
+        {
+          "browser": "chrome",
+          "password": "synthetic-csv-pw-2",
+          "service": "Example Mail",
+          "url": "https://mail.example.com/inbox",
+          "username": "grace"
+        }
+      ],
+      "errors": [],
+      "imported": 2,
+      "invalid": 1,
+      "parsed": [
+        {
+          "browser": "chrome",
+          "password": "synthetic-csv-pw-1",
+          "service": "GitHub",
+          "url": "https://github.com",
+          "username": "ada"
+        },
+        {
+          "browser": "chrome",
+          "password": "synthetic-csv-duplicate",
+          "service": "GitHub",
+          "url": "https://github.com",
+          "username": "ada"
+        },
+        {
+          "browser": "chrome",
+          "password": "synthetic-csv-pw-2",
+          "service": "Example Mail",
+          "url": "https://mail.example.com/inbox",
+          "username": "grace"
+        },
+        {
+          "browser": "chrome",
+          "password": "",
+          "service": "NoPassword",
+          "url": "https://nopass.example.com",
+          "username": "bob"
+        }
+      ]
+    },
+    "chrome_unicode_case.csv": {
+      "bom": false,
+      "browser": "chrome",
+      "duplicates": 2,
+      "entries": [
+        {
+          "browser": "chrome",
+          "password": "synthetic-unicode-pw-1",
+          "service": "Stra\u00dfe",
+          "url": "https://strasse.example",
+          "username": "ada"
+        },
+        {
+          "browser": "chrome",
+          "password": "synthetic-unicode-pw-3",
+          "service": "\u0130stanbul",
+          "url": "https://istanbul.example",
+          "username": "ada"
+        }
+      ],
+      "errors": [],
+      "imported": 2,
+      "invalid": 0,
+      "parsed": [
+        {
+          "browser": "chrome",
+          "password": "synthetic-unicode-pw-1",
+          "service": "Stra\u00dfe",
+          "url": "https://strasse.example",
+          "username": "ada"
+        },
+        {
+          "browser": "chrome",
+          "password": "synthetic-unicode-pw-2",
+          "service": "STRASSE",
+          "url": "https://strasse.example",
+          "username": "ada"
+        },
+        {
+          "browser": "chrome",
+          "password": "synthetic-unicode-pw-3",
+          "service": "\u0130stanbul",
+          "url": "https://istanbul.example",
+          "username": "ada"
+        },
+        {
+          "browser": "chrome",
+          "password": "synthetic-unicode-pw-4",
+          "service": "i\u0307stanbul",
+          "url": "https://istanbul.example",
+          "username": "ada"
+        }
+      ]
+    },
+    "firefox_export.csv": {
+      "bom": true,
+      "browser": "firefox",
+      "duplicates": 1,
+      "entries": [
+        {
+          "browser": "firefox",
+          "password": "synthetic-ff-pw-1",
+          "service": "news.example.com",
+          "url": "https://news.example.com",
+          "username": "linus"
+        }
+      ],
+      "errors": [],
+      "imported": 1,
+      "invalid": 1,
+      "parsed": [
+        {
+          "browser": "firefox",
+          "password": "synthetic-ff-pw-1",
+          "service": "news.example.com",
+          "url": "https://news.example.com",
+          "username": "linus"
+        },
+        {
+          "browser": "firefox",
+          "password": "synthetic-ff-pw-2",
+          "service": "news.example.com",
+          "url": "https://news.example.com/",
+          "username": "linus"
+        },
+        {
+          "browser": "firefox",
+          "password": "",
+          "service": "empty.example",
+          "url": "https://empty.example",
+          "username": "ghost"
+        }
+      ]
+    }
+  },
+  "description": "Synthetic VaultPass fixtures generated from the Python reference implementation. All credentials are fake test data.",
+  "vaults": {
+    "corrupt_imported": {
+      "expected": {
+        "credentials": {
+          "manual.example": {
+            "password": "synthetic-manual-pw",
+            "service": "manual.example",
+            "username": "alice"
+          }
+        },
+        "order": [
+          "manual.example"
+        ]
+      },
+      "legacy_migration": false,
+      "load_imported_error": "VaultDecryptionError",
+      "master_password": "synthetic-master-password-10"
+    },
+    "corrupt_passwords_token": {
+      "legacy_migration": false,
+      "load_credentials_error": "VaultDecryptionError",
+      "master_password": "synthetic-master-password-6"
+    },
+    "empty_passwords": {
+      "legacy_migration": false,
+      "load_credentials_error": "VaultDecryptionError",
+      "master_password": "synthetic-master-password-7"
+    },
+    "existing_vault": {
+      "expected": {
+        "credentials": {
+          "github.com (grace)": {
+            "password": "synthetic-pw-c",
+            "service": "github.com",
+            "username": "grace"
+          },
+          "gitlab.com": {
+            "password": "synthetic-pw-f",
+            "service": "gitlab.com",
+            "username": "ada"
+          },
+          "shop.example (bob)": {
+            "password": "synthetic-pw-e",
+            "service": "shop.example",
+            "username": "bob"
+          }
+        },
+        "imported": {},
+        "imported_order": [],
+        "order": [
+          "github.com (grace)",
+          "gitlab.com",
+          "shop.example (bob)"
+        ]
+      },
+      "legacy_migration": false,
+      "master_password": "synthetic-master-password-2"
+    },
+    "imported_vault": {
+      "expected": {
+        "credentials": {
+          "manual.example": {
+            "password": "synthetic-manual-pw",
+            "service": "manual.example",
+            "username": "alice"
+          }
+        },
+        "imported": {
+          "imported.example": {
+            "password": "synthetic-imported-pw-1",
+            "service": "imported.example",
+            "username": "bob"
+          },
+          "imported.example (robert)": {
+            "password": "synthetic-imported-pw-updated",
+            "service": "imported.example",
+            "username": "robert"
+          }
+        },
+        "imported_order": [
+          "imported.example (robert)",
+          "imported.example"
+        ],
+        "order": [
+          "manual.example"
+        ]
+      },
+      "legacy_migration": false,
+      "master_password": "synthetic-master-password-3"
+    },
+    "legacy_vault": {
+      "expected": {
+        "credentials": {
+          "legacy-string.example": {
+            "password": "synthetic-legacy-string-pw",
+            "username": ""
+          },
+          "legacy.example": {
+            "password": "synthetic-legacy-pw",
+            "service": "legacy.example",
+            "username": "old-user"
+          }
+        },
+        "imported": {},
+        "imported_order": [],
+        "order": [
+          "legacy.example",
+          "legacy-string.example"
+        ]
+      },
+      "legacy_migration": true,
+      "master_password": "synthetic-master-password-4"
+    },
+    "malformed_legacy": {
+      "legacy_migration": true,
+      "load_credentials_error": "VaultCorruptError",
+      "master_password": "synthetic-master-password-9",
+      "preserved_plaintext": "not-json"
+    },
+    "malformed_master_fields": {
+      "legacy_migration": false,
+      "login_error": "VaultCorruptError",
+      "master_password": "synthetic-master-password-5"
+    },
+    "malformed_master_json": {
+      "legacy_migration": false,
+      "login_error": "VaultCorruptError",
+      "master_password": "synthetic-master-password-5"
+    },
+    "malformed_payload": {
+      "legacy_migration": false,
+      "load_credentials_error": "VaultDecryptionError",
+      "master_password": "synthetic-master-password-8"
+    },
+    "new_vault": {
+      "expected": {
+        "credentials": {},
+        "imported": {},
+        "imported_order": [],
+        "order": []
+      },
+      "legacy_migration": false,
+      "master_password": "synthetic-master-password-1"
+    }
+  }
+}

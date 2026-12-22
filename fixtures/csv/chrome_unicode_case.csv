@@ -1,0 +1,5 @@
+name,url,username,password
+Straße,https://strasse.example,ada,synthetic-unicode-pw-1
+STRASSE,https://strasse.example,ada,synthetic-unicode-pw-2
+İstanbul,https://istanbul.example,ada,synthetic-unicode-pw-3
+i̇stanbul,https://istanbul.example,ada,synthetic-unicode-pw-4
