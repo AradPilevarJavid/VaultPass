@@ -89,6 +89,8 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
         )
         self._snap_events_suppressed_until = 0.0
         self._expected_snap_rect = None
+        self._minimized = False
+        self._awaiting_restore = False
 
         self.build_widgets()
         self.layout()
@@ -226,6 +228,21 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
             self.screen = current_surface
             self.width, self.height = current_surface.get_size()
 
+        self._snap_manager.cancel_pending()
+        self._expected_snap_rect = None
+        self._awaiting_restore = False
+        self.layout()
+
+    def _handle_window_size_changed(self, event=None):
+        """Adopt the compositor's resized surface without recreating the window."""
+        if getattr(self, "_minimized", False):
+            return
+        current_surface = pygame.display.get_surface()
+        if current_surface is None:
+            return
+        self.screen = current_surface
+        self.width, self.height = current_surface.get_size()
+        self._awaiting_restore = False
         self._snap_manager.cancel_pending()
         self._expected_snap_rect = None
         self.layout()
@@ -695,11 +712,28 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
                 if event.type == pygame.QUIT:
                     self.running = False
 
+                elif event.type == pygame.WINDOWMINIMIZED:
+                    self._minimized = True
+                    self._awaiting_restore = False
+                    self._snap_manager.cancel_pending()
+                    self._expected_snap_rect = None
+
+                elif event.type == pygame.WINDOWRESTORED:
+                    self._minimized = False
+                    self._awaiting_restore = True
+                    self._snap_manager.cancel_pending()
+                    self._expected_snap_rect = None
+
+                elif event.type == pygame.WINDOWSIZECHANGED:
+                    self._handle_window_size_changed(event)
+
                 elif event.type == pygame.VIDEORESIZE:
-                    self._handle_video_resize(event)
+                    if not self._minimized:
+                        self._handle_video_resize(event)
 
                 elif event.type == pygame.WINDOWMOVED:
-                    self._handle_window_moved(event)
+                    if not self._minimized:
+                        self._handle_window_moved(event)
 
                 elif self.state == "ABOUT" and event.type == pygame.MOUSEWHEEL:
                     self.about_scroll -= event.y * 28
@@ -774,6 +808,18 @@ class PasswordManagerApp(AuthMenuMixin, AddMenuMixin, ManageMenuMixin, GenerateM
                 else:
                     for btn in buttons:
                         btn.handle_event(event)
+
+            if self._minimized:
+                continue
+
+            if self._awaiting_restore:
+                current_surface = pygame.display.get_surface()
+                if current_surface is None:
+                    continue
+                self.screen = current_surface
+                self.width, self.height = current_surface.get_size()
+                self._awaiting_restore = False
+                self.layout()
 
             self._apply_pending_snap()
 
