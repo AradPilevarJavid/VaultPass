@@ -1,1 +1,0 @@
-"""VaultPass application package."""

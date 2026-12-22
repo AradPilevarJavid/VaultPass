@@ -1,22 +1,19 @@
 # VaultPass synthetic compatibility fixtures
 
-These fixtures are **fake test data** for verifying compatibility between the
-Python reference implementation and the Rust `vault-core` crate. Never replace
+These fixtures are **fake test data** that preserve the on-disk vault format
+and behavior of the original Python reference implementation. Never replace
 them with real vault data, real browser exports, or real passwords.
 
 - `vaults/` contains complete synthetic vault directories.
 - `csv/` contains synthetic Chrome and Firefox CSV exports.
 - `manifest.json` records the synthetic master passwords and the exact expected
   credentials, ordering, imported collection state, errors, and CSV results.
-- `generate.py` regenerates every fixture from the Python implementation. It
-  patches `os.urandom` for reproducible output and writes only inside
-  `fixtures/`.
 
-Regenerate from the repository root:
-
-```bash
-PYTHONPATH=src venv/bin/python fixtures/generate.py
-```
+The fixtures are frozen reference data committed during the migration. They are
+read directly by the Rust tests in
+`desktop/src-tauri/crates/vault-core/tests/fixtures.rs` and must not be
+regenerated from real vault files. Existing user vaults keep the same format
+and open unchanged in the desktop application.
 
 The committed fixtures include:
 

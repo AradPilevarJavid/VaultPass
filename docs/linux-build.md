@@ -1,19 +1,20 @@
 # Linux build and runtime baseline
 
-This document records the supported Linux baseline for the migration from the
-Python/Pygame application to the Tauri 2 desktop application described in
-`ROADMAP.md`. The Python reference suite remains runnable during migration.
+This document records the supported Linux baseline for the VaultPass v1 desktop
+application (Tauri 2, Rust core, React + TypeScript UI).
 
 ## Supported baseline
 
 - Architecture: x86_64 Linux desktop.
+- Release artifact: signed AppImage (primary, self-updating) and optional `.deb`
+  (updates through the system package manager).
 - CI runner: Ubuntu 24.04 LTS (GitHub-hosted `ubuntu-24.04`).
 - Display servers: X11 and Wayland sessions using WebKitGTK 4.1.
 - Toolchains: Rust stable (with `rustfmt` and `clippy`) and Node.js 22 LTS.
-- Python reference implementation: Python 3.10+ (CI uses Python 3.12).
 
 Other distributions are expected to work when they provide WebKitGTK 4.1 and
-the GTK 3 stack, but they are not release-verified yet.
+the GTK 3 stack, but they are not release-verified yet. Windows and macOS are
+not part of v1.
 
 ## Build dependencies (Ubuntu 24.04 / Debian)
 
@@ -51,24 +52,19 @@ release.
 
 ## Verification commands
 
-Python reference suite:
+Rust checks:
 
 ```bash
-python -m pip install -r requirements.txt pytest
-PYTHONPATH=src python -m pytest src/tests -q
-```
-
-Rust core and Tauri workspace (once `desktop/src-tauri` is scaffolded):
-
-```bash
+cd desktop/src-tauri
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Frontend workspace (once `desktop` is scaffolded):
+Frontend checks:
 
 ```bash
+cd desktop
 npm ci
 npm run lint
 npm run typecheck
@@ -76,5 +72,15 @@ npm test
 npm run build
 ```
 
-CI runs the same commands from `.github/workflows/ci.yml` on a clean Linux
-runner.
+Release build:
+
+```bash
+cd desktop
+npm run tauri build
+```
+
+The Rust suite reads the frozen synthetic compatibility fixtures in `fixtures/`
+and covers fail-closed vault behavior, ordering, duplicate rules, legacy
+migration, permissions, CSV import, URL validation, and configuration
+boundaries. The frontend suite covers screen state, form validation, keyboard
+behavior, error states, and RTL attributes.

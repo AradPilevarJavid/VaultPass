@@ -2,30 +2,64 @@
 
 ## Project
 
-VaultPass is a local-only desktop password manager: Python 3.10+, Pygame UI, cryptography/Fernet encrypted vault files. There is no server, web UI, or sync backend.
+VaultPass is a local-only desktop password manager: Tauri 2 shell, Rust
+`vault-core` crate, React + TypeScript + Vite UI, and Fernet-compatible
+encrypted vault files. Linux is the v1 release platform (X11 and Wayland). There
+is no server, web UI, or sync backend.
 
 ## Commands
 
-- Run from source: `python src/main.py` (also `PYTHONPATH=src python -m vaultpass`; `python -m ui` is a legacy shim).
-- Tests: `PYTHONPATH=src python -m pytest src/tests`. Tests import `vaultpass.*`, so `PYTHONPATH=src` is required.
-- Single test: `PYTHONPATH=src python -m pytest src/tests/test_online_passwords.py::test_parse_chrome_csv -q`.
-- Install deps: `python -m pip install -r requirements.txt`; tests additionally need `pytest` (not in `requirements.txt`). A gitignored `venv/` exists with runtime deps under Python 3.14 but no pytest.
-- No lint/typecheck config is committed; tests are the verification gate. UI/window tests use dummy SDL drivers set at test-module import.
+- Run from source: `cd desktop && npm run tauri dev`.
+- Frontend checks (from `desktop`): `npm ci`, `npm run lint`, `npm run typecheck`,
+  `npm test`, `npm run build`.
+- Rust checks (from `desktop/src-tauri`): `cargo fmt --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
+- Single Rust test: `cd desktop/src-tauri && cargo test -p vault-core --test fixtures csv_bom_casefold_duplicates_and_invalid_rows`.
+- Build a release: `cd desktop && npm run tauri build`. Release/signing steps are
+  in `docs/release.md`.
+- Linux system dependencies and the CI baseline are in `docs/linux-build.md`.
 
 ## Architecture
 
-- Canonical package: `src/vaultpass/`. `src/main.py`, `src/vaultpass/__main__.py`, and the legacy `src/ui/` package all call `run_gui()`.
-- `src/vaultpass/app.py` owns `PasswordManagerApp` and `run_gui`; screen behavior is split into mixins in `menus/` (`auth`, `add`, `manage`, `generate`) and `browser_menu.py`. `widgets.py`, `ui_theme.py`, and `window_snap.py` hold reusable UI/geometry code.
-- Adding a screen/widget usually requires updating `app.py` (`build_widgets`, `layout`, `draw`, `run`, button dispatch) and the fixed state/field tables in `src/tests/test_responsive_layout.py`, which asserts hitboxes do not overlap at all tested window sizes.
-- `src/vaultpass/vault.py` handles all persistence: manual credentials in `passwords.json`, imported credentials in `imported_passwords.json`, both encrypted with a vault-derived Fernet key and separate `order` metadata. `order` controls UI ordering.
-- The browser import UI uses `online_passwords.py` (tested in `test_online_passwords.py`). `browser_import.py` is a separate, unused helper with a different API; do not assume edits there affect the app.
-- `src/core.py` and `src/ui/` are backward-compatibility shims for the former `src/core.py` / `src/ui.py` modules. Root `passwordmanager.spec` (gitignored/untracked) points at the removed `src/ui.py`; do not treat it as current packaging truth.
-- Frozen builds only: `activation.py` gates startup with a local `activation.json` marker, and `updater.py` performs Windows-only self-update. Updater overrides: `VAULTPASS_VERSION`, `VAULTPASS_RELEASES_URL`, `VAULTPASS_EXE_ASSET`.
+- `desktop/src/` is the React UI: screens in `screens/`, shell/dial/banner/icons
+  in `components/`, typed Tauri wrapper and shared types in `lib/`, component
+  tests in `test/`, and styles in `styles.css`.
+- `desktop/src-tauri/src/backend.rs` owns the unlock session and exposes typed
+  operations over the vault. It is testable without Tauri. `lib.rs` wires Tauri
+  commands, clipboard writes, URL opening, the updater, and plugins.
+- `desktop/src-tauri/crates/vault-core/` is the pure Rust core: crypto, fail-closed
+  vault I/O, import, password generation, URL validation, and paths. Keep it free
+  of Tauri dependencies.
+- `desktop/src-tauri/tauri.conf.json` holds window defaults, CSP, updater config,
+  and bundle targets. `desktop/src-tauri/capabilities/default.json` holds the
+  minimal webview permissions. `desktop/src-tauri/tests/config.rs` guards those
+  boundaries.
+- `fixtures/` holds frozen synthetic compatibility fixtures. The Rust fixture
+  tests read them directly; do not regenerate them from real vault data.
+- `docs/` holds the Linux baseline, release/key-custody guide, and screenshots.
 
 ## Data and security constraints
 
-- Vault data lives in `~/.vaultpass` (POSIX) or `%APPDATA%\VaultPass` (Windows): `master.json`, `passwords.json`, `imported_passwords.json`, `activation.json` (and legacy `browser_sync.json` settings path). Never create, modify, or print real vault files in tests or commands; use `tmp_path`, `Mock`, and synthetic credentials.
-- `master.json` stores a PBKDF2-HMAC-SHA256 verifier (100k iterations) plus salts; file encryption derives a separate PBKDF2 key (200k iterations). Writes are atomic via temp file + `os.replace`.
-- `Vault._decrypt_passwords` raises `VaultDecryptionError` for empty, invalid, malformed, or non-mapping ciphertext instead of returning `{}`. All load/save paths propagate `VaultError` subclasses, so failed decryption blocks writes; `Vault.create` refuses to overwrite existing vault files and `Vault.login` compares hashes in constant time. Preserve this fail-closed behavior and test vault I/O changes.
-- Do not weaken crypto, add a passwordless mode, log/stash secrets, or embed tokens. README, SECURITY.md, and CONTRIBUTING.md contain user-facing constraints that changes may need to update.
-- UI includes RTL/Persian text handling via optional `arabic_reshaper`/`python-bidi` in `widgets.py`; keep text rendering compatible with that path.
+- Vault data lives in `~/.vaultpass` (Linux) or `%APPDATA%\VaultPass` (Windows
+  path rule preserved for future use): `master.json`, `passwords.json`,
+  `imported_passwords.json`. Never create, modify, or print real vault files in
+  tests or commands; use temp directories, mocks, and synthetic credentials.
+- `master.json` stores the PBKDF2-HMAC-SHA256 verifier (100k iterations) plus
+  hex salts; file encryption derives a separate PBKDF2 key (200k iterations).
+  Writes are atomic, and Linux vault directories use `0700` with `0600` files
+  independent of umask.
+- Unreadable, empty, malformed, malformed-decrypted, or undecryptable vault data
+  is an error, never an empty vault. No save, update, delete, reorder, or import
+  path may proceed after a decryption error. Preserve this fail-closed behavior
+  and test vault I/O changes.
+- The UI must never receive plaintext password lists, write secrets to browser
+  storage, URLs, or logs, or use `dangerouslySetInnerHTML`. Secret fetches and
+  clipboard writes go through Rust on demand; URLs opened from services must be
+  validated `http`/`https`.
+- Do not weaken crypto, add a passwordless mode, log or stash secrets, embed
+  tokens, or broaden Tauri capabilities/CSP without updating tests and docs.
+  README, SECURITY.md, and CONTRIBUTING.md contain user-facing constraints that
+  changes may need to update.
+- Any UI change must follow the project's impeccable design system guidance
+  (`.agents/skills/impeccable/`), preserve `dir="auto"` for RTL/Persian input,
+  and pass the responsive/frontend tests.

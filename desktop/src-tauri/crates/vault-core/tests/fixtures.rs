@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -797,34 +796,8 @@ fn strength_and_signature_helpers() {
     assert!(file_signature(tmp.path().join("missing.txt")).is_none());
 }
 
-fn python_executable(repo: &Path) -> PathBuf {
-    if let Some(value) = std::env::var_os("VAULTPASS_PYTHON") {
-        return PathBuf::from(value);
-    }
-    let venv = repo.join("venv").join("bin").join("python");
-    if venv.exists() {
-        venv
-    } else {
-        PathBuf::from("python3")
-    }
-}
-
-fn run_python(repo: &Path, home: &Path, script: &str, args: &[&Path]) -> std::process::Output {
-    let mut command = Command::new(python_executable(repo));
-    command
-        .arg("-c")
-        .arg(script)
-        .current_dir(repo)
-        .env("PYTHONPATH", repo.join("src"))
-        .env("HOME", home);
-    for arg in args {
-        command.arg(arg);
-    }
-    command.output().unwrap()
-}
-
 #[test]
-fn python_reads_rust_written_vault() {
+fn rust_written_vault_reopens_in_a_new_session() {
     let tmp = TempDir::new().unwrap();
     let data = tmp.path().join("vault");
     let paths = VaultPaths::new(&data);
@@ -841,94 +814,29 @@ fn python_reads_rust_written_vault() {
     vault
         .save_imported_password("imported.example", "synthetic-imported-pw", "carol")
         .unwrap();
+    drop(vault);
 
-    let home = tmp.path().join("home");
-    fs::create_dir_all(&home).unwrap();
-    let script = r#"
-import sys
-from vaultpass import vault as vm
-from vaultpass.vault import Vault
-data = sys.argv[1]
-vm.MASTER_FILE = data + "/master.json"
-vm.PASSWORDS_FILE = data + "/passwords.json"
-vm.IMPORTED_PASSWORDS_FILE = data + "/imported_passwords.json"
-vault = Vault.login("synthetic-cross-master")
-assert vault is not None
-credentials = vault.load_credentials()
-assert list(credentials) == ["rust.example", "rust.example (bob)"], credentials
-assert credentials["rust.example"]["password"] == "synthetic-rust-pw-1"
-assert credentials["rust.example (bob)"]["username"] == "bob"
-assert vault.load_order() == ["rust.example (bob)", "rust.example"]
-imported = vault.load_imported_credentials()
-assert imported["imported.example"]["password"] == "synthetic-imported-pw"
-assert vault.load_imported_order() == ["imported.example"]
-"#;
-    let output = run_python(&repo_root(), &home, script, &[&data]);
-    assert!(
-        output.status.success(),
-        "python failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-#[test]
-fn rust_reads_python_written_vault() {
-    let tmp = TempDir::new().unwrap();
-    let data = tmp.path().join("vault");
-    fs::create_dir_all(&data).unwrap();
-    let home = tmp.path().join("home");
-    fs::create_dir_all(&home).unwrap();
-    let script = r#"
-import sys
-from vaultpass import vault as vm
-from vaultpass.vault import Vault
-data = sys.argv[1]
-vm.MASTER_FILE = data + "/master.json"
-vm.PASSWORDS_FILE = data + "/passwords.json"
-vm.IMPORTED_PASSWORDS_FILE = data + "/imported_passwords.json"
-vault = Vault.create("synthetic-python-master")
-vault.save_password("python.example", "synthetic-python-pw", "dora")
-vault.save_password("python.example", "synthetic-python-pw-2", "dora")
-vault.save_imported_password("imported.py", "synthetic-py-imported", "erin")
-vault.save_imported_order(["imported.py"])
-"#;
-    let output = run_python(&repo_root(), &home, script, &[&data]);
-    assert!(
-        output.status.success(),
-        "python failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-
-    let paths = VaultPaths::new(&data);
-    let vault = Vault::login(&paths, "synthetic-python-master")
+    let reopened = Vault::login(&paths, "synthetic-cross-master")
         .unwrap()
         .unwrap();
-    let credentials = vault.load_credentials().unwrap();
+    let credentials = reopened.load_credentials().unwrap();
     assert_eq!(
         credentials.keys().cloned().collect::<Vec<_>>(),
-        vec![
-            "python.example".to_string(),
-            "python.example (dora)".to_string()
-        ]
+        vec!["rust.example".to_string(), "rust.example (bob)".to_string()]
+    );
+    assert_eq!(credentials["rust.example"].password, "synthetic-rust-pw-1");
+    assert_eq!(credentials["rust.example (bob)"].username, "bob");
+    assert_eq!(
+        reopened.load_order().unwrap(),
+        vec!["rust.example (bob)".to_string(), "rust.example".to_string()]
+    );
+    let imported = reopened.load_imported_credentials().unwrap();
+    assert_eq!(
+        imported["imported.example"].password,
+        "synthetic-imported-pw"
     );
     assert_eq!(
-        credentials["python.example"].password,
-        "synthetic-python-pw"
+        reopened.load_imported_order().unwrap(),
+        vec!["imported.example".to_string()]
     );
-    assert_eq!(
-        vault.load_order().unwrap(),
-        vec![
-            "python.example".to_string(),
-            "python.example (dora)".to_string()
-        ]
-    );
-    let imported = vault.load_imported_credentials().unwrap();
-    assert_eq!(imported["imported.py"].password, "synthetic-py-imported");
-    assert_eq!(
-        vault.load_imported_order().unwrap(),
-        vec!["imported.py".to_string()]
-    );
-
-    let all_keys: BTreeSet<_> = credentials.keys().cloned().collect();
-    assert_eq!(all_keys.len(), credentials.len());
 }

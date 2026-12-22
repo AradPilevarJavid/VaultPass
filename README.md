@@ -1,94 +1,138 @@
 # VaultPass
 
-VaultPass is a desktop password manager built with Python and Pygame. Credentials are stored locally in an encrypted vault; VaultPass does not currently synchronize passwords to a server or provide online account login.
+VaultPass is a local-only desktop password manager for Linux. Credentials are
+stored in an encrypted local vault unlocked with a master password. There is no
+server, account, sync backend, or cloud custody.
 
-![VaultPass demo](vaultpass_demo.gif)
+![VaultPass unlock screen](docs/screenshots/auth.png)
 
 ## Features
 
 - Create or unlock a vault with a master password.
-- Add, search, edit, reorder, copy, and delete saved credentials.
+- Add, search, edit, reorder, copy, open, and delete saved credentials.
 - Generate passwords with configurable character sets and a strength indicator.
-- Import passwords from a browser-exported CSV file, then manage imported entries separately from manually saved entries.
-- Use the About screen and window-snapping behavior.
-- Check for updates when running a frozen Windows build (see [Updates](#updates)).
+- Import passwords from a Chrome or Firefox CSV export, then manage imported
+  entries separately from manually saved entries.
+- Keep decrypted vault state in the Rust core and request secrets on demand.
+- Signed in-app updates for the AppImage.
+- Persian/RTL text input and display through the system WebView.
 
 ## Requirements
 
-- Python 3.10 or newer.
-- Dependencies in `requirements.txt`.
-- A graphical desktop environment supported by Pygame.
-- On Linux, a clipboard helper such as `xclip` or `xsel` may be needed for clipboard operations.
+Running a release build on Linux needs a desktop session (X11 or Wayland) with
+GTK 3 and WebKitGTK 4.1. Development also needs Rust stable and Node.js 22.
+See [Linux build and runtime baseline](docs/linux-build.md) for distribution
+packages and verification commands.
 
 ## Run from source
 
-From the repository root:
-
 ```bash
-python -m venv .venv
+cd desktop
+npm ci
+npm run tauri dev
 ```
 
-Activate the virtual environment, then install dependencies and start the app:
+## Build a release
 
 ```bash
-python -m pip install -r requirements.txt
-python src/main.py
+cd desktop
+npm run tauri build
 ```
 
-You can also run the package entry point with `PYTHONPATH=src python -m vaultpass`.
+The signed AppImage is the primary release artifact. An optional `.deb` package
+is also produced; it updates through the system package manager. See
+[Linux releases and signed updates](docs/release.md) for signing keys, release
+steps, and the manual smoke checklist.
 
 ## First launch and everyday use
 
-On first launch, choose **Create Vault** and set a master password. On later launches, unlock the vault with that password. The app currently requires a master password; it has no passwordless mode or password recovery mechanism. If the master password is lost, the encrypted credentials cannot be recovered by the app.
+On first launch, choose **Create Vault** and set a master password. On later
+launches, unlock the vault with that password. VaultPass requires a master
+password; it has no passwordless mode and no recovery mechanism. If the master
+password is lost, the encrypted credentials cannot be recovered by the app.
 
-Use the main menu to add credentials, manage saved entries, generate a password, import browser-exported CSV data, or open About. CSV imports are initiated by selecting a CSV export file; VaultPass does not directly read browser profiles. Exported browser CSV files contain plaintext passwords, so delete the export securely when it is no longer needed.
+Use the sidebar or the main menu to add credentials, manage saved entries,
+generate a password, import browser-exported CSV data, or open About. CSV
+imports start from a user-selected export file; VaultPass does not read browser
+profiles directly. Exported browser CSV files contain plaintext passwords, so
+delete the export securely when it is no longer needed.
 
-Common form controls support Tab and Shift+Tab for moving between fields, Enter to submit, and Escape to clear field focus. Passwords copied to the clipboard may remain available to other applications or clipboard managers; clear the clipboard yourself when appropriate.
+Forms support Tab and Shift+Tab, Enter to submit, and Escape to clear focus or
+go back. Passwords copied to the clipboard may remain available to other
+applications or clipboard managers; clear the clipboard yourself when
+appropriate.
+
+## Migrating from the Python app
+
+Existing vaults need no conversion. VaultPass keeps the same on-disk format:
+`master.json`, `passwords.json`, and `imported_passwords.json` open unchanged.
+Keep a backup of the vault directory before upgrading.
+
+The legacy Python/Pygame application has been removed from the repository. It
+shared the same vault directory as the Tauri app. If you still have an older
+Python checkout, do not run both applications against the same vault directory
+at the same time.
 
 ## Vault files
 
-VaultPass stores data in the current user's home/configuration area:
+VaultPass stores data in the current user's home area:
 
 | Platform | Directory |
 | --- | --- |
-| Windows | `%APPDATA%\\VaultPass` |
-| Linux and macOS | `~/.vaultpass` |
+| Linux | `~/.vaultpass` |
+| Windows (reserved for future support) | `%APPDATA%\VaultPass` |
 
 The directory contains:
 
-- `master.json` — password-verification hash and key-derivation salt metadata. It does not contain the master password.
-- `passwords.json` — encrypted credentials saved through the regular vault screens.
-- `imported_passwords.json` — separately encrypted credentials imported from browser exports.
-- `activation.json` — a local activation marker used by frozen builds.
+- `master.json` — password-verification hash and key-derivation salts. It does
+  not contain the master password.
+- `passwords.json` — encrypted credentials saved through the regular vault
+  screens.
+- `imported_passwords.json` — separately encrypted credentials imported from
+  browser exports.
 
-Back up the vault directory while the app is closed and protect the backup as carefully as the original. Do not share `master.json` or either password file. See [Security](SECURITY.md) for implementation details and limitations.
+On Linux the directory uses `0700` permissions and vault files use `0600`
+permissions, independent of the process umask. Back up the vault directory while
+the app is closed and protect the backup as carefully as the original. Do not
+share `master.json` or either password file. See [Security](SECURITY.md) for
+implementation details and limitations.
 
 ## Updates
 
-The updater is enabled only for frozen Windows builds. It checks the configured GitHub Releases endpoint for a newer release, downloads the `VaultPass.exe` asset, verifies the release's SHA-256 digest and a basic PE signature, then uses a helper process to replace the running executable. Source runs and non-Windows builds do not check for updates.
+The AppImage updates itself through the signed Tauri updater. It checks the
+public update manifest on GitHub Releases, verifies the update signature with
+the embedded public key, and refuses an invalid update. The `.deb` package is
+updated through the system package manager instead. No GitHub token or other
+long-lived credential is embedded in the application. See
+[Linux releases and signed updates](docs/release.md).
 
-Updater settings are defined in `src/vaultpass/updater.py`. `VAULTPASS_VERSION`, `VAULTPASS_RELEASES_URL`, and `VAULTPASS_EXE_ASSET` are runtime overrides. The current updater makes unauthenticated requests; private GitHub releases are therefore not supported by the updater as currently implemented. Do not embed a GitHub personal access token in a distributed executable. The repository does not currently include the `passwordmanager.spec` packaging file referenced by older documentation, so packaging must be configured separately.
+Windows and macOS release artifacts are not part of v1. The vault path and
+format rules remain portable for future platform support.
 
 ## Development and community
 
-- Contribution workflow and local test commands: [CONTRIBUTING.md](CONTRIBUTING.md).
-- Expected community behavior: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-- Vulnerability reporting and security notes: [SECURITY.md](SECURITY.md).
-- License: [LICENSE](LICENSE).
+- Linux build and runtime baseline: [docs/linux-build.md](docs/linux-build.md)
+- Release and signing guide: [docs/release.md](docs/release.md)
+- Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Expected community behavior: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- Vulnerability reporting and security notes: [SECURITY.md](SECURITY.md)
+- License: [LICENSE](LICENSE)
 
 ## Project layout
 
 ```text
-src/
-  main.py                 GUI entry point
-  vaultpass/
-    app.py                Pygame application and screens
-    vault.py              Local encrypted storage
-    passwords.py          Password generation and strength helpers
-    browser_import.py     Browser CSV import helpers
-    updater.py            Frozen Windows updater
-    window_snap.py        Window snapping behavior
-    menus/                Screen behavior mixins
-  tests/                  Unit and UI behavior tests
-requirements.txt
+desktop/
+  src/                          React + TypeScript UI
+    screens/                    Auth, main menu, add, manage, generate, import, about
+    components/                 Shell, dial, status banner, icons
+    lib/                        Typed Tauri API wrapper and shared types
+    test/                       Frontend component tests
+  src-tauri/
+    src/                        Tauri commands and app backend
+    crates/vault-core/          Rust vault, crypto, import, and generation logic
+    capabilities/               Minimal Tauri permissions
+    tauri.conf.json             Window, CSP, updater, and bundle configuration
+  package.json
+fixtures/                       Frozen synthetic compatibility fixtures
+docs/                           Linux build, release, and screenshots
 ```

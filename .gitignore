@@ -7,55 +7,39 @@ passwords.json
 !fixtures/vaults/**/master.json
 !fixtures/vaults/**/passwords.json
 
-# Python environment and cache
-venv/
-__pycache__/
-*.py[cod]
-*$py.class
-.pytest_cache/
-
-# Rust build output
+# Build output
 target/
-
-# Personal notes and scratchpad
-notes.txt
-
-# IDEs and System files
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
-
-# Distribution
 dist/
 build/
-*.egg-info/
+desktop/node_modules/
+desktop/src-tauri/gen/
 
-# .py files
-project.py
-test_project.py
-
-# the rest
+# Local packaging scratch files
 AppDir/
 Password_Manager-x86_64.AppImage
 appimagetool
 passwordmanager.AppDir/
 passwordmanager.spec
+*.AppImage
 
-# videos
+# Legacy local environment and demo files
+venv/
+__pycache__/
+*.py[cod]
 VaultPass_demo.mp4
 
+# Personal notes and scratchpad
+notes.txt
 
-# agent
-.freebuff/
-
-
-
-# Tauri and frontend
-desktop/node_modules/
-desktop/src-tauri/gen/
+# IDEs and system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
 
 # Agent tooling state
+.freebuff/
 .impeccable/
 .claude/
 .codex/
+.agents/skills/secure-code-auditor/
