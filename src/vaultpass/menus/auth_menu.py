@@ -1,14 +1,19 @@
 """Menu behavior mixin."""
 
 from ..ui_theme import GREEN, RED, YELLOW, MASTER_PASSWORD_MIN_LENGTH
-from ..vault import Vault
+from ..vault import Vault, VaultError
 
 
 class AuthMenuMixin:
     def do_login(self):
         pwd = self.master_input.get_text()
         if Vault.is_master_created():
-            self.vault = Vault.login(pwd)
+            try:
+                self.vault = Vault.login(pwd)
+            except VaultError:
+                self.vault = None
+                self.set_message("Vault files are unreadable; nothing was modified", RED)
+                return
             if self.vault:
                 self.goto("MAIN")
                 self.master_input.clear()
@@ -30,7 +35,14 @@ class AuthMenuMixin:
         if pwd != confirm:
             self.set_message("Passwords do not match", RED)
             return
-        self.vault = Vault.create(pwd)
+        try:
+            self.vault = Vault.create(pwd)
+        except VaultError:
+            self.set_message(
+                "Vault files already exist or are unreadable; refusing to overwrite",
+                RED,
+            )
+            return
         self.master_input.clear()
         self.confirm_input.clear()
         self.set_message("Vault created successfully", GREEN)

@@ -4,6 +4,7 @@ import pyperclip
 
 from .online_passwords import default_csv_path, import_csv
 from .ui_theme import ACCENT_BLUE, BG_CARD, FG_WHITE, GREEN, RED, WHITE, YELLOW
+from .vault import VaultError
 
 
 class BrowserImportMenuMixin:
@@ -66,6 +67,7 @@ class BrowserImportMenuMixin:
             self.import_del_all_items = self.vault.load_imported_order()
         except Exception:
             self.import_del_credentials, self.import_del_all_items = {}, []
+            self.set_message("Imported vault data is unreadable; changes are disabled", RED)
         self.import_del_search.clear()
         self._import_del_last_query = ""
         self._apply_imported_filter()
@@ -118,7 +120,12 @@ class BrowserImportMenuMixin:
         if not service or not password:
             self.set_message("Service and password are required", RED)
             return
-        updated = self.vault.update_imported_password(self._selected_import_service, service, password, username)
+        updated = None
+        try:
+            updated = self.vault.update_imported_password(self._selected_import_service, service, password, username)
+        except VaultError:
+            self.set_message("Imported vault data is unreadable; nothing was changed", RED)
+            return
         if not updated:
             self.set_message("That service and username already exist", RED)
             return
@@ -132,7 +139,12 @@ class BrowserImportMenuMixin:
             self.set_message("Select a service from the list", YELLOW)
             return
         service = self._selected_import_service
-        if self.vault.delete_imported_password(service):
+        try:
+            deleted = self.vault.delete_imported_password(service)
+        except VaultError:
+            self.set_message("Imported vault data is unreadable; nothing was deleted", RED)
+            return
+        if deleted:
             self.set_message(f"Deleted '{service}'", GREEN)
             self.refresh_imported_list()
         else:
@@ -143,6 +155,9 @@ class BrowserImportMenuMixin:
             self.set_message("Select a service from the list", YELLOW)
             return
         credential = self.import_del_credentials.get(self._selected_import_service)
+        if credential is None:
+            self.set_message("Imported account not found", RED)
+            return
         try:
             pyperclip.copy(credential["password"])
             self.set_message("Copied password to clipboard", GREEN)

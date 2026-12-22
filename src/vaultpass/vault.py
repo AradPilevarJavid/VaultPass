@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -9,6 +10,26 @@ import tempfile
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+
+class VaultError(Exception):
+    """Base class for vault persistence errors."""
+
+
+class VaultCorruptError(VaultError):
+    """Raised when vault metadata or legacy data is unreadable or malformed."""
+
+
+class VaultDecryptionError(VaultError):
+    """Raised when encrypted vault data cannot be authenticated or decoded."""
+
+
+class VaultAlreadyExistsError(VaultError):
+    """Raised when creating a vault would overwrite existing vault files."""
+
+
+class VaultWriteError(VaultError):
+    """Raised when vault files cannot be written atomically."""
 
 
 def get_data_dir():
@@ -33,18 +54,29 @@ def hash_password(password, salt):
 def _atomic_write_bytes(path, data):
     """Write bytes atomically to path using a temporary file in the same directory."""
     dir_ = os.path.dirname(path)
-    fd, tmp = tempfile.mkstemp(dir=dir_)
+    try:
+        fd, tmp = tempfile.mkstemp(dir=dir_)
+    except OSError as exc:
+        raise VaultWriteError("Could not create a temporary vault file") from exc
     try:
         with os.fdopen(fd, "wb") as f:
+            fd = -1
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
-    except Exception:
+    except Exception as exc:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
         try:
             os.unlink(tmp)
         except OSError:
             pass
+        if isinstance(exc, OSError):
+            raise VaultWriteError("Could not write vault file") from exc
         raise
 
 
@@ -53,12 +85,30 @@ def _atomic_write_text(path, text):
     _atomic_write_bytes(path, text.encode("utf-8"))
 
 
+def _read_master_record():
+    try:
+        with open(MASTER_FILE, encoding="utf-8") as f:
+            record = json.load(f)
+    except FileNotFoundError as exc:
+        raise VaultCorruptError("Vault metadata file is missing") from exc
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise VaultCorruptError("Vault metadata file is unreadable") from exc
+    if not isinstance(record, dict):
+        raise VaultCorruptError("Vault metadata file is malformed")
+    return record
+
+
 class Vault:
     def __init__(self, master_password):
         self._master_password = master_password
 
     @classmethod
     def create(cls, master_password):
+        for path in (MASTER_FILE, PASSWORDS_FILE, IMPORTED_PASSWORDS_FILE):
+            if os.path.exists(path):
+                raise VaultAlreadyExistsError(
+                    "Vault files already exist; refusing to overwrite them"
+                )
         salt = secrets.token_bytes(16)
         file_salt = secrets.token_bytes(16)
         record = {
@@ -73,10 +123,15 @@ class Vault:
     def login(cls, master_password):
         if not os.path.exists(MASTER_FILE):
             return None
-        with open(MASTER_FILE) as f:
-            record = json.load(f)
-        salt = bytes.fromhex(record["salt"])
-        if hash_password(master_password, salt) == record["hash"]:
+        record = _read_master_record()
+        try:
+            salt = bytes.fromhex(record["salt"])
+            expected_hash = record["hash"]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise VaultCorruptError("Vault metadata file is malformed") from exc
+        if not isinstance(expected_hash, str):
+            raise VaultCorruptError("Vault metadata file is malformed")
+        if hmac.compare_digest(hash_password(master_password, salt), expected_hash):
             return cls(master_password)
         return None
 
@@ -95,19 +150,31 @@ class Vault:
         return base64.urlsafe_b64encode(kdf.derive(master_password.encode()))
 
     def _get_file_salt(self):
-        with open(MASTER_FILE) as f:
-            record = json.load(f)
-        if "file_salt" not in record:
-            record["file_salt"] = secrets.token_bytes(16).hex()
-            _atomic_write_text(MASTER_FILE, json.dumps(record))
-            if os.path.exists(PASSWORDS_FILE):
-                try:
-                    with open(PASSWORDS_FILE, "r") as pf:
-                        plain = json.load(pf)
-                    self._encrypt_passwords(plain, bytes.fromhex(record["file_salt"]))
-                except (json.JSONDecodeError, UnicodeDecodeError):
-                    pass
-        return bytes.fromhex(record["file_salt"])
+        record = _read_master_record()
+        if "file_salt" in record:
+            try:
+                return bytes.fromhex(record["file_salt"])
+            except (TypeError, ValueError) as exc:
+                raise VaultCorruptError("Vault metadata file is malformed") from exc
+        file_salt = secrets.token_bytes(16)
+        legacy_payload = None
+        if os.path.exists(PASSWORDS_FILE):
+            try:
+                with open(PASSWORDS_FILE, encoding="utf-8") as pf:
+                    legacy_payload = json.load(pf)
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+                raise VaultCorruptError(
+                    "Legacy vault data is unreadable; refusing to migrate it"
+                ) from exc
+            if not isinstance(legacy_payload, dict):
+                raise VaultCorruptError(
+                    "Legacy vault data is malformed; refusing to migrate it"
+                )
+        record["file_salt"] = file_salt.hex()
+        _atomic_write_text(MASTER_FILE, json.dumps(record))
+        if legacy_payload is not None:
+            self._encrypt_passwords(legacy_payload, file_salt)
+        return file_salt
 
     def _encrypt_passwords(self, passwords, salt, path=None):
         path = PASSWORDS_FILE if path is None else path
@@ -124,41 +191,47 @@ class Vault:
                 token = f.read()
         except FileNotFoundError:
             return {}
+        except OSError as exc:
+            raise VaultDecryptionError(
+                f"Vault data file '{os.path.basename(path)}' is unreadable"
+            ) from exc
         if not token:
-            return {}
+            raise VaultDecryptionError(
+                f"Vault data file '{os.path.basename(path)}' is empty"
+            )
         key = self._derive_key(self._master_password, salt)
         fernet = Fernet(key)
         try:
             data = fernet.decrypt(token)
-            return json.loads(data.decode())
-        except (InvalidToken, json.JSONDecodeError, UnicodeDecodeError):
-            return {}
+        except InvalidToken as exc:
+            raise VaultDecryptionError(
+                f"Could not decrypt vault data file '{os.path.basename(path)}'"
+            ) from exc
+        try:
+            payload = json.loads(data.decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise VaultDecryptionError(
+                f"Decrypted vault data file '{os.path.basename(path)}' is malformed"
+            ) from exc
+        if not isinstance(payload, dict):
+            raise VaultDecryptionError(
+                f"Decrypted vault data file '{os.path.basename(path)}' is malformed"
+            )
+        return payload
 
     def load_credentials(self):
         salt = self._get_file_salt()
-        passwords = self._decrypt_passwords(salt)
-        if isinstance(passwords, dict) and "credentials" in passwords:
-            passwords = passwords.get("credentials", {})
-        normalized = {}
-        for service, credential in passwords.items():
-            if isinstance(credential, str):
-                normalized[service] = {"username": "", "password": credential}
-            elif isinstance(credential, dict):
-                normalized[service] = {
-                    "service": str(credential.get("service", service)),
-                    "username": str(credential.get("username", "")),
-                    "password": str(credential.get("password", "")),
-                }
-        return normalized
+        return self._normalize_credentials(self._decrypt_passwords(salt))
 
     def load_order(self):
         """Return saved service order, falling back to credential insertion order."""
         salt = self._get_file_salt()
         payload = self._decrypt_passwords(salt)
-        credentials = payload.get("credentials", {}) if isinstance(payload, dict) else {}
-        if not credentials:
-            credentials = payload if isinstance(payload, dict) else {}
-        order = payload.get("order", []) if isinstance(payload, dict) else []
+        credentials = self._normalize_credentials(payload)
+        order = payload.get("order", [])
+        if not isinstance(order, list):
+            order = []
+        order = [service for service in order if isinstance(service, str)]
         return [service for service in order if service in credentials] + [
             service for service in credentials if service not in order
         ]
@@ -275,7 +348,10 @@ class Vault:
         salt = self._get_file_salt()
         payload = self._decrypt_passwords(salt, path)
         credentials = self._normalize_credentials(payload)
-        order = payload.get("order", []) if isinstance(payload, dict) else []
+        order = payload.get("order", [])
+        if not isinstance(order, list):
+            order = []
+        order = [service for service in order if isinstance(service, str)]
         return [service for service in order if service in credentials] + [
             service for service in credentials if service not in order
         ]

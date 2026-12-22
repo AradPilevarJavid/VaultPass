@@ -4,6 +4,7 @@ import pyperclip
 
 from ..links import open_service
 from ..ui_theme import GREEN, RED, YELLOW
+from ..vault import VaultError
 
 
 class ManageMenuMixin:
@@ -15,6 +16,7 @@ class ManageMenuMixin:
         except Exception:  # noqa: BLE001 - keep the UI usable if vault data is unreadable
             self.del_all_items = []
             self.del_credentials = {}
+            self.set_message("Vault data is unreadable; changes are disabled", RED)
         self.del_search.clear()
         self.clear_manage_editor()
         self._del_last_query = ""
@@ -95,32 +97,36 @@ class ManageMenuMixin:
         if not service or not password:
             self.set_message("Service and password are required", RED)
             return
-        if not self._selected_service:
-            credentials = self.vault.load_credentials()
-            duplicate = any(
-                credential.get("service", key).strip() == service
-                and credential.get("username", "").strip() == username
-                for key, credential in credentials.items()
-            )
-            if duplicate:
-                self.set_message("That service and username already exist", RED)
-                return
-            self.vault.save_password(service, password, username)
-            self.set_message(f"Saved '{service}'", GREEN)
-            self.refresh_delete_list()
-            saved_key = next(
-                (
-                    key for key, credential in self.del_credentials.items()
-                    if credential.get("service", key) == service
+        try:
+            if not self._selected_service:
+                credentials = self.vault.load_credentials()
+                duplicate = any(
+                    credential.get("service", key).strip() == service
                     and credential.get("username", "").strip() == username
-                ),
-                service,
+                    for key, credential in credentials.items()
+                )
+                if duplicate:
+                    self.set_message("That service and username already exist", RED)
+                    return
+                self.vault.save_password(service, password, username)
+                self.set_message(f"Saved '{service}'", GREEN)
+                self.refresh_delete_list()
+                saved_key = next(
+                    (
+                        key for key, credential in self.del_credentials.items()
+                        if credential.get("service", key) == service
+                        and credential.get("username", "").strip() == username
+                    ),
+                    service,
+                )
+                self._select_managed_service(saved_key)
+                return
+            updated_key = self.vault.update_password(
+                self._selected_service, service, password, username
             )
-            self._select_managed_service(saved_key)
+        except VaultError:
+            self.set_message("Vault data is unreadable; nothing was changed", RED)
             return
-        updated_key = self.vault.update_password(
-            self._selected_service, service, password, username
-        )
         if updated_key:
             self.set_message(f"Updated '{service}'", GREEN)
             self.refresh_delete_list()
@@ -135,16 +141,20 @@ class ManageMenuMixin:
         if not service or not password:
             self.set_message("Service and password are required", RED)
             return
-        credentials = self.vault.load_credentials()
-        duplicate = any(
-            credential.get("service", key).strip() == service
-            and credential.get("username", "").strip() == username
-            for key, credential in credentials.items()
-        )
-        if duplicate:
-            self.set_message("That service and username already exist", RED)
+        try:
+            credentials = self.vault.load_credentials()
+            duplicate = any(
+                credential.get("service", key).strip() == service
+                and credential.get("username", "").strip() == username
+                for key, credential in credentials.items()
+            )
+            if duplicate:
+                self.set_message("That service and username already exist", RED)
+                return
+            self.vault.save_password(service, password, username)
+        except VaultError:
+            self.set_message("Vault data is unreadable; nothing was saved", RED)
             return
-        self.vault.save_password(service, password, username)
         self.set_message(f"Saved '{service}' as a new password", GREEN)
         self.refresh_delete_list()
         saved_key = next(
@@ -168,7 +178,12 @@ class ManageMenuMixin:
         if not service:
             self.set_message("Select a service from the list", YELLOW)
             return
-        if self.vault.delete_password(service):
+        try:
+            deleted = self.vault.delete_password(service)
+        except VaultError:
+            self.set_message("Vault data is unreadable; nothing was deleted", RED)
+            return
+        if deleted:
             self.set_message(f"Deleted '{service}'", GREEN)
             self.refresh_delete_list()
         else:
@@ -179,7 +194,11 @@ class ManageMenuMixin:
         if not service:
             self.set_message("Select a service from the list", YELLOW)
             return
-        pwds = self.vault.load_credentials()
+        try:
+            pwds = self.vault.load_credentials()
+        except VaultError:
+            self.set_message("Vault data is unreadable; nothing was copied", RED)
+            return
         credential = pwds.get(service)
         if credential is None:
             self.set_message("Service not found", RED)

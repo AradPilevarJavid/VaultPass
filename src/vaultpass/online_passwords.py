@@ -211,7 +211,11 @@ def import_records(vault, records: list[dict[str, str]]) -> ImportResult:
         if _key(service, username) in existing:
             result.duplicates += 1
             continue
-        _save_imported(vault, service, password, username)
+        try:
+            _save_imported(vault, service, password, username)
+        except Exception as exc:
+            result.errors.append(f"{service}: {exc}")
+            continue
         existing.add(_key(service, username))
         result.imported += 1
         result.entries.append(record)
