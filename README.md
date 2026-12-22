@@ -1,135 +1,94 @@
+# VaultPass
 
-# 🔐 VaultPass
+VaultPass is a desktop password manager built with Python and Pygame. Credentials are stored locally in an encrypted vault; VaultPass does not currently synchronize passwords to a server or provide online account login.
 
-VaultPass is a simple, offline password manager with a graphical interface built in Python.  
-It stores your passwords locally in an encrypted file, protected by a master password.
+![VaultPass demo](vaultpass_demo.gif)
 
-![VaultPass Demo](vaultpass_demo.gif)
+## Features
 
-## ✨ Features
+- Create or unlock a vault with a master password.
+- Add, search, edit, reorder, copy, and delete saved credentials.
+- Generate passwords with configurable character sets and a strength indicator.
+- Import passwords from a browser-exported CSV file, then manage imported entries separately from manually saved entries.
+- Use the About screen and window-snapping behavior.
+- Check for updates when running a frozen Windows build (see [Updates](#updates)).
 
-- **Master password protection** – Unlock your vault with a single strong password.
-- **AES‑256 encryption** – All stored passwords are encrypted using Fernet (AES‑128 in CBC mode with HMAC) with a key derived via PBKDF2‑SHA256.
-- **Atomic file writes** – Data is never left in a broken state after crashes or power loss.
-- **Password generator** – Create strong, random passwords with customisable length and character sets.
-- **Strength meter** – Visual and numerical feedback on how strong a generated password is.
-- **Clipboard integration** – Copy passwords with one click (clears automatically on exit).
-- **Service management** – Add, delete, and search through your saved passwords.
-- **Cross‑platform** – Works on Windows, macOS and Linux (uses system‑appropriate directories).
+## Requirements
 
-## 🚀 Installation
+- Python 3.10 or newer.
+- Dependencies in `requirements.txt`.
+- A graphical desktop environment supported by Pygame.
+- On Linux, a clipboard helper such as `xclip` or `xsel` may be needed for clipboard operations.
 
-### Option 1: Download ready‑to‑run executable (easiest)
+## Run from source
 
-- **Windows**: [VaultPass.exe](https://github.com/AradPilevarJavid/VaultPass/releases/download/v1.0.0/VaultPass.exe)  
-- **Linux**: [Password_Manager-x86_64.AppImage](https://github.com/AradPilevarJavid/VaultPass/releases/download/v1.0.0/Password_Manager-x86_64.AppImage)  
-
-After downloading, run the file. On Linux you may need to make the AppImage executable:
+From the repository root:
 
 ```bash
-chmod +x Password_Manager-x86_64.AppImage
+python -m venv .venv
 ```
+
+Activate the virtual environment, then install dependencies and start the app:
+
 ```bash
-./Password_Manager-x86_64.AppImage
+python -m pip install -r requirements.txt
+python src/main.py
 ```
 
-### Option 2: Run from source
-1. **Clone the repository**
-   ```bash
-    git clone https://github.com/AradPilevarJavid/VaultPass
-   ```
-   ```bash
-    cd vaultpass
-   ```
+You can also run the package entry point with `PYTHONPATH=src python -m vaultpass`.
 
-2. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-   The required packages are:
-   - `pygame` – GUI
-   - `pyperclip` – clipboard access
-   - `cryptography` – encryption and key derivation
+## First launch and everyday use
 
-3. **Run the application**
-   ```bash
-   python src/ui.py
-   ```
+On first launch, choose **Create Vault** and set a master password. On later launches, unlock the vault with that password. The app currently requires a master password; it has no passwordless mode or password recovery mechanism. If the master password is lost, the encrypted credentials cannot be recovered by the app.
 
-> **Note**: On Linux you may need to install `xclip` or `xsel` for clipboard support (`sudo apt install xclip`).
+Use the main menu to add credentials, manage saved entries, generate a password, import browser-exported CSV data, or open About. CSV imports are initiated by selecting a CSV export file; VaultPass does not directly read browser profiles. Exported browser CSV files contain plaintext passwords, so delete the export securely when it is no longer needed.
 
-## 📖 Usage
+Common form controls support Tab and Shift+Tab for moving between fields, Enter to submit, and Escape to clear field focus. Passwords copied to the clipboard may remain available to other applications or clipboard managers; clear the clipboard yourself when appropriate.
 
-### First launch
-The first time you launch VaultPass no vault exists. 
-Click **Create Vault** and choose a strong master password(at least 4 chars).
+## Vault files
 
-### Main menu
-After unlocking, you’ll see four options:
-- **Add Password** – Manually save a service + password pair.
-- **Manage Saved Passwords** – View, search, copy or delete entries.
-- **Generate Password** – personalize your random password.Configure length and character sets, then copy or save the result.
-- **Quit**
+VaultPass stores data in the current user's home/configuration area:
 
-### Adding a password
-1. Enter the service name (e.g. “guilan.ac.ir”).
-2. Type or paste the password (hidden by default; click **Show** to view it).
-3. Press **Save**.
+| Platform | Directory |
+| --- | --- |
+| Windows | `%APPDATA%\\VaultPass` |
+| Linux and macOS | `~/.vaultpass` |
 
-### Generating a password
-- Adjust the length with the slider (4–32 characters).
-- Toggle character sets (uppercase, lowercase, digits, punctuation).
-- Click **Generate** – the result and a strength meter appear.
-- Use **Copy** to copy to clipboard or **Save to Vault** to jump to the Add screen with the generated password filled in.
+The directory contains:
 
-### Managing saved passwords
-- Use the search bar to filter entries.
-- Select an entry and click **Delete** or **Copy**.
-- Scroll through the list with the mouse wheel or the scrollbar.
+- `master.json` — password-verification hash and key-derivation salt metadata. It does not contain the master password.
+- `passwords.json` — encrypted credentials saved through the regular vault screens.
+- `imported_passwords.json` — separately encrypted credentials imported from browser exports.
+- `activation.json` — a local activation marker used by frozen builds.
 
-## 🔒 Security
+Back up the vault directory while the app is closed and protect the backup as carefully as the original. Do not share `master.json` or either password file. See [Security](SECURITY.md) for implementation details and limitations.
 
-- The master password is hashed with **PBKDF2‑SHA256** (100,000 iterations) and a random salt stored in `master.json`.
-- Passwords are encrypted with a **separate key** derived from the master password using PBKDF2‑SHA256 (200,000 iterations) and a second random salt.
-- Encryption is performed with the **Fernet** recipe (AES‑128‑CBC + HMAC‑SHA256) which provides both confidentiality and integrity.
-- All writes to disk are **atomic** (write to a temp file, then replace the original) to avoid corruption.
-- Passwords **never** appear in plain text on disk and are only decrypted in memory when the vault is unlocked.
+## Updates
 
-> ⚠️ **Keep your master password safe!** If you lose it, your stored passwords cannot be recovered.
+The updater is enabled only for frozen Windows builds. It checks the configured GitHub Releases endpoint for a newer release, downloads the `VaultPass.exe` asset, verifies the release's SHA-256 digest and a basic PE signature, then uses a helper process to replace the running executable. Source runs and non-Windows builds do not check for updates.
 
-## 📁 File locations
+Updater settings are defined in `src/vaultpass/updater.py`. `VAULTPASS_VERSION`, `VAULTPASS_RELEASES_URL`, and `VAULTPASS_EXE_ASSET` are runtime overrides. The current updater makes unauthenticated requests; private GitHub releases are therefore not supported by the updater as currently implemented. Do not embed a GitHub personal access token in a distributed executable. The repository does not currently include the `passwordmanager.spec` packaging file referenced by older documentation, so packaging must be configured separately.
 
-| Platform | Vault data directory |
-|----------|----------------------|
-| Windows  | `%APPDATA%\VaultPass` |
-| Linux / macOS | `~/.vaultpass` |
+## Development and community
 
-The vault consists of two files:
-- `master.json` – contains the master password hash and encryption salts.
-- `passwords.json` – the encrypted password store.
+- Contribution workflow and local test commands: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Expected community behavior: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Vulnerability reporting and security notes: [SECURITY.md](SECURITY.md).
+- License: [LICENSE](LICENSE).
 
-## 🛠️ Project structure
+## Project layout
 
+```text
+src/
+  main.py                 GUI entry point
+  vaultpass/
+    app.py                Pygame application and screens
+    vault.py              Local encrypted storage
+    passwords.py          Password generation and strength helpers
+    browser_import.py     Browser CSV import helpers
+    updater.py            Frozen Windows updater
+    window_snap.py        Window snapping behavior
+    menus/                Screen behavior mixins
+  tests/                  Unit and UI behavior tests
+requirements.txt
 ```
-VaultPass/
-├── src/
-│   ├── core.py       # encryption, storage, password generation, vault logic
-│   ├── ui.py         # pygame GUI (the whole application interface)
-├── requirements.txt
-└── README.md
-```
-
-## 🧪 Requirements
-
-- Python 3.8 or higher
-- Dependencies listed in `requirements.txt`
-## Roadmap
-- [ ] Add a rename service button in the manage saved passwords
-
-## 📄 License
-
-This project is licensed under the MIT License – see the [LICENSE](LICENSE) file for details.
----
-Enjoy safe and simple password management! 🔐
-
-Made with ❤️ by Arad Pilevar Javid
