@@ -1646,6 +1646,24 @@ legend {
   font-size: 12px !important;
 }
 
+.update-block {
+  margin-top: 20px;
+  padding-top: 2px;
+  border-top: 1px solid var(--line);
+}
+
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 10px 0 8px;
+}
+
+.update-note {
+  color: var(--ink-muted) !important;
+  font-size: 12.5px !important;
+}
+
 .about-actions {
   max-width: 680px;
 }

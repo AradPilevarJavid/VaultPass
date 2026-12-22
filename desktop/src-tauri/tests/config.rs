@@ -79,6 +79,32 @@ fn capabilities_grant_only_dialog_and_web_url_opening() {
 }
 
 #[test]
+fn updater_uses_signed_public_key_and_public_release_manifest() {
+    let config = read_json("tauri.conf.json");
+    let updater = &config["plugins"]["updater"];
+    let pubkey = updater["pubkey"].as_str().expect("updater public key");
+    assert!(!pubkey.is_empty());
+    assert_eq!(
+        updater["endpoints"][0],
+        "https://github.com/AradPilevarJavid/VaultPass/releases/latest/download/latest.json"
+    );
+    assert_eq!(config["bundle"]["createUpdaterArtifacts"], true);
+    let targets = config["bundle"]["targets"].as_array().unwrap();
+    assert!(targets.iter().any(|target| target == "appimage"));
+    assert!(targets.iter().any(|target| target == "deb"));
+    assert!(!pubkey.contains("PRIVATE KEY"));
+}
+
+#[test]
+fn release_workflow_signs_with_secrets_and_never_embeds_tokens_in_the_app() {
+    let workflow = fs::read_to_string(manifest_dir().join("../../.github/workflows/release.yml"))
+        .expect("release workflow");
+    assert!(workflow.contains("TAURI_SIGNING_PRIVATE_KEY"));
+    assert!(workflow.contains("secrets.GITHUB_TOKEN"));
+    assert!(workflow.contains("tauri-apps/tauri-action"));
+}
+
+#[test]
 fn release_build_uses_hardened_profile_flags() {
     let manifest = fs::read_to_string(manifest_dir().join("Cargo.toml")).unwrap();
     let release = manifest

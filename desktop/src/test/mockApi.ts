@@ -6,6 +6,7 @@ import type {
   GeneratedPassword,
   ImportResult,
   PasswordOptions,
+  UpdateInfo,
   VaultApi,
   VaultStatus,
 } from '../lib/types';
@@ -28,6 +29,8 @@ export interface MockApi extends VaultApi {
   generatePassword: ReturnType<typeof vi.fn<VaultApi['generatePassword']>>;
   importCsv: ReturnType<typeof vi.fn<VaultApi['importCsv']>>;
   pickCsvFile: ReturnType<typeof vi.fn<VaultApi['pickCsvFile']>>;
+  checkForUpdate: ReturnType<typeof vi.fn<VaultApi['checkForUpdate']>>;
+  installUpdate: ReturnType<typeof vi.fn<VaultApi['installUpdate']>>;
   quitApp: ReturnType<typeof vi.fn<VaultApi['quitApp']>>;
 }
 
@@ -107,6 +110,15 @@ export function createMockApi(overrides: Partial<VaultApi> = {}): MockApi {
       }),
     ),
     pickCsvFile: vi.fn<VaultApi['pickCsvFile']>(() => Promise.resolve(null)),
+    checkForUpdate: vi.fn<VaultApi['checkForUpdate']>(() =>
+      Promise.resolve<UpdateInfo>({
+        available: false,
+        currentVersion: '0.1.0',
+        version: '0.1.0',
+        notes: null,
+      }),
+    ),
+    installUpdate: vi.fn<VaultApi['installUpdate']>(() => Promise.resolve()),
     quitApp: vi.fn<VaultApi['quitApp']>(() => Promise.resolve()),
   };
   return Object.assign(api, overrides) as MockApi;

@@ -267,7 +267,13 @@ export default function App({ api: apiOverride }: AppProps = {}) {
         />
       )}
 
-      {screen === 'about' && <AboutScreen onBack={() => navigate('main')} />}
+      {screen === 'about' && (
+        <AboutScreen
+          api={client}
+          onBack={() => navigate('main')}
+          showStatus={showStatus}
+        />
+      )}
     </AppShell>
   );
 }

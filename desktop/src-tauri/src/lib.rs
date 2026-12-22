@@ -1,8 +1,10 @@
 mod backend;
 
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::UpdaterExt;
 use vault_core::{PasswordOptions, VaultPaths};
 
 use crate::backend::{
@@ -160,6 +162,72 @@ fn import_csv(
     state.import_csv(&path, &browser)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    pub available: bool,
+    pub current_version: String,
+    pub version: String,
+    pub notes: Option<String>,
+}
+
+#[tauri::command]
+async fn check_for_update(app: AppHandle) -> Result<UpdateInfo, ApiError> {
+    let current_version = app.package_info().version.to_string();
+    let updater = app.updater().map_err(|_| {
+        ApiError::new(
+            "UPDATE_UNAVAILABLE",
+            "Update checking is unavailable in this build",
+        )
+    })?;
+    let update = updater.check().await.map_err(|_| {
+        ApiError::new(
+            "UPDATE_CHECK_FAILED",
+            "Could not check for updates. Try again later.",
+        )
+    })?;
+    Ok(match update {
+        Some(update) => UpdateInfo {
+            available: true,
+            current_version,
+            version: update.version,
+            notes: update.body,
+        },
+        None => UpdateInfo {
+            available: false,
+            current_version: current_version.clone(),
+            version: current_version,
+            notes: None,
+        },
+    })
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), ApiError> {
+    let updater = app.updater().map_err(|_| {
+        ApiError::new(
+            "UPDATE_UNAVAILABLE",
+            "Update installation is unavailable in this build",
+        )
+    })?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|_| ApiError::new("UPDATE_CHECK_FAILED", "Could not check for updates"))?
+        .ok_or_else(|| ApiError::new("UP_TO_DATE", "VaultPass is already up to date"))?;
+    update
+        .download_and_install(|_chunk, _total| {}, || {})
+        .await
+        .map_err(|_| {
+            ApiError::new(
+                "UPDATE_FAILED",
+                "Could not install the update. The update was not applied.",
+            )
+        })?;
+    app.request_restart();
+    Ok(())
+}
+
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
@@ -170,6 +238,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let paths = VaultPaths::resolve_default()
                 .map_err(|error| format!("could not resolve vault directory: {error}"))?;
@@ -193,6 +262,8 @@ pub fn run() {
             open_credential_service,
             generate_password,
             import_csv,
+            check_for_update,
+            install_update,
             quit_app,
         ])
         .run(tauri::generate_context!())

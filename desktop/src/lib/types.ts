@@ -43,6 +43,13 @@ export interface ImportResult {
   entries: ImportEntry[];
 }
 
+export interface UpdateInfo {
+  available: boolean;
+  currentVersion: string;
+  version: string;
+  notes: string | null;
+}
+
 export interface VaultApi {
   status(): Promise<VaultStatus>;
   createVault(password: string): Promise<VaultStatus>;
@@ -77,6 +84,8 @@ export interface VaultApi {
   generatePassword(length: number, options: PasswordOptions): Promise<GeneratedPassword>;
   importCsv(path: string, browser: string): Promise<ImportResult>;
   pickCsvFile(): Promise<string | null>;
+  checkForUpdate(): Promise<UpdateInfo>;
+  installUpdate(): Promise<void>;
   quitApp(): Promise<void>;
 }
 

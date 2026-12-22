@@ -151,5 +151,11 @@ export const api: VaultApi = {
     }
   },
 
+  checkForUpdate: () =>
+    call('check_for_update', undefined, 'Could not check for updates'),
+
+  installUpdate: () =>
+    call('install_update', undefined, 'Could not install the update'),
+
   quitApp: () => call('quit_app', undefined, 'Could not close VaultPass'),
 };
