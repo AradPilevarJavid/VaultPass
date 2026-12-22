@@ -460,6 +460,18 @@ fn empty_and_malformed_payloads_are_errors() {
         Err(VaultError::Decryption(_))
     ));
 
+    for invalid_token in [
+        &b"not-a-valid-fernet-token"[..],
+        &b"@@@not-base64@@@"[..],
+        &[0xff, 0xfe, 0x00][..],
+    ] {
+        fs::write(paths.passwords_file(), invalid_token).unwrap();
+        assert!(matches!(
+            vault.load_credentials(),
+            Err(VaultError::Decryption(_))
+        ));
+    }
+
     let master: Value =
         serde_json::from_str(&fs::read_to_string(paths.master_file()).unwrap()).unwrap();
     let salt = crypto::hex_decode(master["file_salt"].as_str().unwrap()).unwrap();
@@ -676,6 +688,43 @@ fn paths_preserve_platform_rules() {
         resolve_data_dir_for(Platform::Windows, None, None),
         Err(VaultError::Config(_))
     ));
+}
+
+#[test]
+fn csv_bom_casefold_duplicates_and_invalid_rows() {
+    let tmp = TempDir::new().unwrap();
+    let paths = VaultPaths::new(tmp.path().join("vault"));
+    let vault = Vault::create(&paths, "synthetic-master-password").unwrap();
+    vault
+        .save_imported_password("Straße", "synthetic-existing", "ada")
+        .unwrap();
+
+    let csv_path = tmp.path().join("bom-export.csv");
+    let content = "\u{feff}NAME,URL,USERNAME,PASSWORD\r\n\
+Straße,https://example.test,ADA,synthetic-dup-one\r\n\
+STRASSE,https://example.test,Ada,synthetic-dup-two\r\n\
+Empty Password,https://example.test,bob,\r\n\
+New Site,https://new.example,linus,synthetic-new\r\n";
+    fs::write(&csv_path, content).unwrap();
+
+    let parsed = parse_csv(&csv_path, Some("firefox")).unwrap();
+    assert_eq!(parsed.len(), 4);
+    assert_eq!(parsed[0].service, "Straße");
+    assert_eq!(parsed[0].browser, "firefox");
+    assert_eq!(parsed[3].service, "New Site");
+
+    let result = import_csv(&vault, &csv_path, Some("firefox"));
+    assert_eq!(result.imported, 1);
+    assert_eq!(result.duplicates, 2);
+    assert_eq!(result.invalid, 1);
+    assert!(result.errors.is_empty());
+    assert_eq!(result.entries[0].service, "New Site");
+    assert_eq!(result.total(), 4);
+
+    let credentials = vault.load_imported_credentials().unwrap();
+    assert_eq!(credentials.len(), 2);
+    assert_eq!(credentials["Straße"].password, "synthetic-existing");
+    assert_eq!(credentials["New Site"].password, "synthetic-new");
 }
 
 #[test]
