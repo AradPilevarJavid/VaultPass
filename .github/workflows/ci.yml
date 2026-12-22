@@ -30,6 +30,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python cryptography for cross-language tests
+        run: python -m pip install cryptography
       - name: Install Linux system dependencies
         run: |
           sudo apt-get update
@@ -61,6 +66,8 @@ jobs:
       - name: Test
         if: hashFiles('desktop/src-tauri/Cargo.toml') != ''
         working-directory: desktop/src-tauri
+        env:
+          VAULTPASS_PYTHON: python
         run: cargo test --workspace
 
   frontend:

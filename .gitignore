@@ -14,6 +14,9 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
+# Rust build output
+target/
+
 # Personal notes and scratchpad
 notes.txt
 
