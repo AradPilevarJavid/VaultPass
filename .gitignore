@@ -50,3 +50,12 @@ VaultPass_demo.mp4
 .freebuff/
 
 
+
+# Tauri and frontend
+desktop/node_modules/
+desktop/src-tauri/gen/
+
+# Agent tooling state
+.impeccable/
+.claude/
+.codex/

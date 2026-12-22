@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" rx="208" fill="#101713"/>
+  <rect x="48" y="48" width="928" height="928" rx="176" fill="none" stroke="#26342d" stroke-width="12"/>
+  <circle cx="512" cy="512" r="310" fill="#151e19" stroke="#d6a756" stroke-width="22"/>
+  <circle cx="512" cy="512" r="224" fill="none" stroke="#4a3d24" stroke-width="12"/>
+  <g stroke="#d6a756" stroke-width="16" stroke-linecap="round">
+    <rect x="507" y="258" width="10" height="54" rx="5" fill="#d6a756" stroke="none"/>
+    <rect x="507" y="712" width="10" height="54" rx="5" fill="#8c6f3e" stroke="none"/>
+    <rect x="258" y="507" width="54" height="10" rx="5" fill="#8c6f3e" stroke="none"/>
+    <rect x="712" y="507" width="54" height="10" rx="5" fill="#8c6f3e" stroke="none"/>
+  </g>
+  <g transform="rotate(32 512 512)">
+    <rect x="500" y="288" width="24" height="118" rx="12" fill="#d6a756"/>
+    <circle cx="512" cy="512" r="146" fill="#101713" stroke="#e5bc6f" stroke-width="14"/>
+    <circle cx="512" cy="512" r="58" fill="none" stroke="#d6a756" stroke-width="22"/>
+    <rect x="502" y="528" width="20" height="66" rx="10" fill="#d6a756"/>
+  </g>
+</svg>
