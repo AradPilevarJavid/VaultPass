@@ -25,7 +25,7 @@ describe('AboutScreen', () => {
   it('reports when the application is up to date', async () => {
     const { showStatus } = renderAbout();
     await userEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
-    expect(await screen.findByText('You are on the latest version (0.1.0).')).toBeInTheDocument();
+    expect(await screen.findByText('You are on the latest version (0.1.1).')).toBeInTheDocument();
     expect(showStatus).toHaveBeenCalledWith('success', 'VaultPass is up to date');
   });
 
@@ -33,7 +33,7 @@ describe('AboutScreen', () => {
     const { api, showStatus } = renderAbout({
       checkForUpdate: vi.fn().mockResolvedValue({
         available: true,
-        currentVersion: '0.1.0',
+        currentVersion: '0.1.1',
         version: '0.2.0',
         notes: 'Synthetic release notes',
       }),
@@ -60,7 +60,7 @@ describe('AboutScreen', () => {
         )
         .mockResolvedValue({
           available: true,
-          currentVersion: '0.1.0',
+          currentVersion: '0.1.1',
           version: '0.2.0',
           notes: null,
         }),

@@ -113,8 +113,8 @@ export function createMockApi(overrides: Partial<VaultApi> = {}): MockApi {
     checkForUpdate: vi.fn<VaultApi['checkForUpdate']>(() =>
       Promise.resolve<UpdateInfo>({
         available: false,
-        currentVersion: '0.1.0',
-        version: '0.1.0',
+        currentVersion: '0.1.1',
+        version: '0.1.1',
         notes: null,
       }),
     ),

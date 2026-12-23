@@ -148,7 +148,7 @@ export function AuthScreen({
             sync service.
           </p>
         </div>
-        <span className="brand-foot">Local vault · Version 0.1.0</span>
+        <span className="brand-foot">Local vault · Version 0.1.1</span>
       </section>
 
       <section className="auth-panel">

@@ -91,7 +91,7 @@ logins, and keeps decrypted vault state in the Rust core.
 - Author and maintainer: Arad Pilevar Javid, credited in the footer
   (`© 2026 Arad Pilevar Javid — vaultpass.arad@gmail.com`), About screen, and
   README/SECURITY docs.
-- Version string shown in About: VaultPass 0.1.0.
+- Version string shown in About: VaultPass 0.1.1.
 - Voice: plain, direct, and honest about security boundaries and limitations;
   avoid marketing claims that imply cloud sync, recovery, or audited security.
 - Visual identity: dark iron and brass vault ledger with a mechanical dial

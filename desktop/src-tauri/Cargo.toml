@@ -1,6 +1,6 @@
 [package]
 name = "vaultpass"
-version = "0.1.0"
+version = "0.1.1"
 description = "VaultPass local-only desktop password manager"
 authors = ["Arad Pilevar Javid"]
 edition.workspace = true

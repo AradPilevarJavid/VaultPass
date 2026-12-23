@@ -56,7 +56,7 @@ export function AboutScreen({ api, onBack, showStatus }: AboutScreenProps) {
 
       <div className="panel about-panel" tabIndex={0} aria-label="About details">
         <article className="about-copy">
-          <h2>VaultPass 0.1.0</h2>
+          <h2>VaultPass 0.1.1</h2>
           <p>
             VaultPass is a password management application built to provide a simple
             and secure way to store and manage credentials. All vault data is stored
@@ -125,7 +125,7 @@ export function AboutScreen({ api, onBack, showStatus }: AboutScreenProps) {
           </section>
 
           <h3>Version</h3>
-          <p>VaultPass 0.1.0</p>
+          <p>VaultPass 0.1.1</p>
           <p className="about-credit">© 2026 Arad Pilevar Javid — vaultpass.arad@gmail.com</p>
         </article>
       </div>
