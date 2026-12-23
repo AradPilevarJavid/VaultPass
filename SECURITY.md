@@ -33,7 +33,7 @@ Never attach a real vault, browser password export, master password, or live tok
 - The UI ships a strict Content Security Policy with no remote content, loads no remote scripts, and does not use `dangerouslySetInnerHTML`. Tauri capabilities are minimal: the main window can invoke app commands, open the CSV file picker, and open `http`/`https` URLs only. No clipboard read permission is granted to the webview.
 - No plaintext is written to `localStorage`, `sessionStorage`, URLs, logs, or telemetry.
 - Browser imports read a user-selected CSV export only; VaultPass does not read browser profiles directly.
-- The legacy frozen-Windows activation gate and the Python updater are retired and are not part of the desktop application. Release AppImages update through the signed Tauri updater: the minisign public key is embedded in the application, the private key is stored only in CI secrets, and tampered or incorrectly signed updates are rejected.
+- The legacy frozen-Windows activation gate and the Python updater are retired and are not part of the desktop application. Release AppImages update through the signed Tauri updater: the minisign public key is embedded in the application, the private key is stored only in CI secrets, and tampered or incorrectly signed updates are rejected. The updater also requires the signature to name the version announced by the update manifest (`requireSignedVersion`), so a tampered manifest cannot pair a new version number with an older signed artifact.
 
 ## Important limitations
 

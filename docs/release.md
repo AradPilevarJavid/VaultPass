@@ -28,9 +28,14 @@ Tauri uses a minisign keypair to sign AppImage updates.
 > before publishing the first real release. Never commit the private key or its
 > password, and keep an offline backup of the keypair.
 
-Only the public key is embedded in the application. The release workflow gets
-the private key from GitHub secrets; no GitHub token or other long-lived
-credential is embedded in the build.
+Only the public key is embedded in the application. The release workflow gets the private key from GitHub secrets; no GitHub token or other long-lived credential is embedded in the build.
+
+Keep `plugins.updater.requireSignedVersion` set to `true`. The release build
+signs each artifact with the release version in the signature, and the updater
+rejects an update whose signature does not name the version in the manifest.
+This blocks a tampered manifest from pairing a newer version with an older,
+validly signed artifact. Releases signed before this setting was enabled must
+be re-signed before users can update from them.
 
 ## Release steps
 

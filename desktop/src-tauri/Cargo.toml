@@ -32,6 +32,8 @@ vault-core = { path = "crates/vault-core" }
 zeroize = "1"
 
 [dev-dependencies]
+base64 = "0.22"
+minisign-verify = "0.3"
 tempfile = "3"
 
 [workspace]

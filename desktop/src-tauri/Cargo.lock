@@ -4570,7 +4570,9 @@ dependencies = [
 name = "vaultpass"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "indexmap 2.15.0",
+ "minisign-verify",
  "serde",
  "serde_json",
  "tauri",

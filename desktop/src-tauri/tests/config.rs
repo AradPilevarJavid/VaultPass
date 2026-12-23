@@ -27,6 +27,45 @@ fn window_defaults_and_limits_match_the_roadmap() {
 }
 
 #[test]
+fn window_sizes_are_logical_pixels_and_layout_scales_for_high_dpi() {
+    let config = read_json("tauri.conf.json");
+    let window = &config["app"]["windows"][0];
+    // Tauri treats these values as logical pixels, so high-DPI displays scale
+    // them instead of shrinking the window to a tiny physical area.
+    assert!(window["width"].is_u64());
+    assert!(window["height"].is_u64());
+    assert!(window["minWidth"].is_u64());
+    assert!(window["minHeight"].is_u64());
+    assert!(window.get("scaleFactor").is_none());
+
+    let html = fs::read_to_string(manifest_dir().join("../index.html")).unwrap();
+    assert!(html.contains("name=\"viewport\""));
+    assert!(html.contains("width=device-width"));
+
+    let styles = fs::read_to_string(manifest_dir().join("../src/styles.css")).unwrap();
+    for breakpoint in [
+        "@media (max-width: 820px)",
+        "@media (max-width: 720px)",
+        "@media (max-height: 560px)",
+    ] {
+        assert!(
+            styles.contains(breakpoint),
+            "missing breakpoint: {breakpoint}"
+        );
+    }
+}
+
+#[test]
+fn release_build_disables_webview_devtools() {
+    let manifest = fs::read_to_string(manifest_dir().join("Cargo.toml")).unwrap();
+    let tauri_line = manifest
+        .lines()
+        .find(|line| line.trim_start().starts_with("tauri ="))
+        .expect("tauri dependency");
+    assert!(!tauri_line.contains("devtools"));
+}
+
+#[test]
 fn csp_blocks_remote_and_inline_script_execution() {
     let config = read_json("tauri.conf.json");
     let csp = config["app"]["security"]["csp"].as_str().unwrap();
@@ -84,6 +123,7 @@ fn updater_uses_signed_public_key_and_public_release_manifest() {
     let updater = &config["plugins"]["updater"];
     let pubkey = updater["pubkey"].as_str().expect("updater public key");
     assert!(!pubkey.is_empty());
+    assert_eq!(updater["requireSignedVersion"], true);
     assert_eq!(
         updater["endpoints"][0],
         "https://github.com/AradPilevarJavid/VaultPass/releases/latest/download/latest.json"
@@ -93,6 +133,43 @@ fn updater_uses_signed_public_key_and_public_release_manifest() {
     assert!(targets.iter().any(|target| target == "appimage"));
     assert!(targets.iter().any(|target| target == "deb"));
     assert!(!pubkey.contains("PRIVATE KEY"));
+}
+
+#[test]
+fn embedded_updater_key_is_valid_and_rejects_foreign_or_tampered_signatures() {
+    use base64::Engine;
+    use minisign_verify::{PublicKey, Signature};
+
+    // Throwaway key pair from the updater plugin's own tests, plus a valid
+    // signature over b"test". It is not the VaultPass release key.
+    const FOREIGN_PUBLIC_KEY: &str = "untrusted comment: minisign public key: A49EF4746FA6E6D7\nRWTX5qZvdPSepDGWg2bz8n6ArQnBMwgQK1geVosorcbLzcunD+KJ+cYe";
+    const FOREIGN_SIGNATURE: &str = "untrusted comment: signature from tauri secret key\nRUTX5qZvdPSepPF2zsjvP/L/TQtBLRnWRvaq+4omK1UEugtQp/USrGiI1v762sDy3id3aor7bRC9ETyeot6lMHHrWoZ5hjUM1Qc=\ntrusted comment: timestamp:1791649051\tfile:payload\tversion:2.0.0\nDDq2CLOEl5cQmC2eJRHlnZPVViOZsu1CjpPKQoei4A/XBfkDqGO0B+QMrcrHgEQ5qV3mne75tdFWhJpqUXh9AA==";
+
+    let config = read_json("tauri.conf.json");
+    let encoded_pubkey = config["plugins"]["updater"]["pubkey"]
+        .as_str()
+        .expect("updater public key");
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(encoded_pubkey)
+        .expect("base64 public key");
+    let decoded = String::from_utf8(decoded).expect("utf-8 public key");
+    let app_key = PublicKey::decode(&decoded).expect("valid minisign public key");
+
+    let signature = Signature::decode(FOREIGN_SIGNATURE).expect("valid fixture signature");
+    let foreign_key = PublicKey::decode(FOREIGN_PUBLIC_KEY).expect("valid fixture key");
+    foreign_key
+        .verify(b"test", &signature, true)
+        .expect("fixture signature is valid for its own key");
+
+    // A validly signed update from another key must never be accepted.
+    assert!(app_key.verify(b"test", &signature, true).is_err());
+    assert!(app_key.verify(b"tampered", &signature, true).is_err());
+
+    let tampered = FOREIGN_SIGNATURE.replace("file:payload", "file:other");
+    let tampered = Signature::decode(&tampered).expect("tampered signature still decodes");
+    assert!(foreign_key.verify(b"test", &tampered, true).is_err());
+
+    assert!(Signature::decode("not a signature").is_err());
 }
 
 #[test]
