@@ -31,6 +31,9 @@ VaultPass_demo.mp4
 # Personal notes and scratchpad
 notes.txt
 
+# Local updater signing key material (never commit)
+.updater-keys/
+
 # IDEs and system files
 .vscode/
 .idea/

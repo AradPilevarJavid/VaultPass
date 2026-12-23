@@ -23,10 +23,12 @@ Tauri uses a minisign keypair to sign AppImage updates.
 3. Replace `plugins.updater.pubkey` in `desktop/src-tauri/tauri.conf.json` with
    the generated `.pub` file content and commit only the public key.
 
-> **Important:** the public key committed in the repository is a development
-> placeholder whose private key was discarded. Rotate it with the steps above
-> before publishing the first real release. Never commit the private key or its
-> password, and keep an offline backup of the keypair.
+> **Important:** the committed public key is the VaultPass release key. Its
+> private key and password must be stored in GitHub Actions secrets and in an
+> offline backup. Never commit the private key or its password. If the private
+> key or password is lost, or is not available in CI secrets, generate a new
+> keypair, replace `plugins.updater.pubkey` in the next release, and treat
+> releases signed with the old key as untrusted.
 
 Only the public key is embedded in the application. The release workflow gets the private key from GitHub secrets; no GitHub token or other long-lived credential is embedded in the build.
 

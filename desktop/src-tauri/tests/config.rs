@@ -144,6 +144,9 @@ fn embedded_updater_key_is_valid_and_rejects_foreign_or_tampered_signatures() {
     // signature over b"test". It is not the VaultPass release key.
     const FOREIGN_PUBLIC_KEY: &str = "untrusted comment: minisign public key: A49EF4746FA6E6D7\nRWTX5qZvdPSepDGWg2bz8n6ArQnBMwgQK1geVosorcbLzcunD+KJ+cYe";
     const FOREIGN_SIGNATURE: &str = "untrusted comment: signature from tauri secret key\nRUTX5qZvdPSepPF2zsjvP/L/TQtBLRnWRvaq+4omK1UEugtQp/USrGiI1v762sDy3id3aor7bRC9ETyeot6lMHHrWoZ5hjUM1Qc=\ntrusted comment: timestamp:1791649051\tfile:payload\tversion:2.0.0\nDDq2CLOEl5cQmC2eJRHlnZPVViOZsu1CjpPKQoei4A/XBfkDqGO0B+QMrcrHgEQ5qV3mne75tdFWhJpqUXh9AA==";
+    // A signature over b"test" made with the matching VaultPass release key
+    // for version 0.1.0. It is test data, not an update artifact.
+    const APP_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTWlJIZVhoamlWN2RkSXlqLzFiQ08wYWhwcVcxRVFnb3l0K3dHVDBiNHhzbFUwL1hQS2k5Q1VjZWhnaGh1dkJiM2xBWE1lZkFxNVp2dHVjb1pxK1FqaFNvT1czSk5tK0FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDEzMTUzCWZpbGU6c2lnbi10ZXN0LXBheWxvYWQJdmVyc2lvbjowLjEuMAowZEhaZ1Z1TnNGYUhPYW93RDFHQ09wSEo1TktKbmJBQ1kyeThRZ1VrZm44RlRvTUNTRmhjcHE5MXNDbmhBZjRTSmNFNUhtMFp4Ujl2bTV5N3VRbzREZz09Cg==";
 
     let config = read_json("tauri.conf.json");
     let encoded_pubkey = config["plugins"]["updater"]["pubkey"]
@@ -168,6 +171,17 @@ fn embedded_updater_key_is_valid_and_rejects_foreign_or_tampered_signatures() {
     let tampered = FOREIGN_SIGNATURE.replace("file:payload", "file:other");
     let tampered = Signature::decode(&tampered).expect("tampered signature still decodes");
     assert!(foreign_key.verify(b"test", &tampered, true).is_err());
+
+    let app_signature_text = base64::engine::general_purpose::STANDARD
+        .decode(APP_SIGNATURE)
+        .expect("base64 app signature");
+    let app_signature_text = String::from_utf8(app_signature_text).expect("utf-8 app signature");
+    let app_signature = Signature::decode(&app_signature_text).expect("valid app signature");
+    app_key
+        .verify(b"test", &app_signature, true)
+        .expect("embedded key accepts the release test signature");
+    assert!(app_key.verify(b"tampered", &app_signature, true).is_err());
+    assert!(app_signature.trusted_comment().contains("version:0.1.0"));
 
     assert!(Signature::decode("not a signature").is_err());
 }
