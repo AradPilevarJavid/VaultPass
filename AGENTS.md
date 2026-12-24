@@ -7,6 +7,10 @@ VaultPass is a local-only desktop password manager: Tauri 2 shell, Rust
 encrypted vault files. Linux is the v1 release platform (X11 and Wayland). There
 is no server, web UI, or sync backend.
 
+
+## Commits
+after each task run tests. if the tests pass make a commit. don't leave any sign of yourself in the commit or co-author the commit. 
+
 ## Commands
 
 - Run from source: `cd desktop && npm run tauri dev`.
@@ -15,9 +19,13 @@ is no server, web UI, or sync backend.
 - Rust checks (from `desktop/src-tauri`): `cargo fmt --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
 - Single Rust test: `cd desktop/src-tauri && cargo test -p vault-core --test fixtures csv_bom_casefold_duplicates_and_invalid_rows`.
+- Single frontend test: `cd desktop && npm test -- src/test/ManageScreen.test.tsx`.
 - Build a release: `cd desktop && npm run tauri build`. Release/signing steps are
   in `docs/release.md`.
 - Linux system dependencies and the CI baseline are in `docs/linux-build.md`.
+- Version bumps must update `desktop/package.json`, `desktop/src-tauri/Cargo.toml`,
+  `desktop/src-tauri/tauri.conf.json`, and the version text in the UI. Pushing a
+  `v*` tag runs `.github/workflows/release.yml`.
 
 ## Architecture
 
@@ -33,9 +41,16 @@ is no server, web UI, or sync backend.
 - `desktop/src-tauri/tauri.conf.json` holds window defaults, CSP, updater config,
   and bundle targets. `desktop/src-tauri/capabilities/default.json` holds the
   minimal webview permissions. `desktop/src-tauri/tests/config.rs` guards those
-  boundaries.
+  boundaries plus the responsive breakpoints in `desktop/src/styles.css`, the
+  disabled DevTools/hardened release profile in `Cargo.toml`, and the release
+  workflow; update that test deliberately if these change.
+- Frontend tests run in Vitest + jsdom with a mocked Tauri API
+  (`desktop/src/test/mockApi.ts`); they do not need a running Tauri app.
 - `fixtures/` holds frozen synthetic compatibility fixtures. The Rust fixture
   tests read them directly; do not regenerate them from real vault data.
+- All current app code lives under `desktop/`. Legacy Python/Pygame packaging
+  leftovers at the repo root (`AppDir/`, `dist/`, `*.spec`, `venv/`, the old
+  AppImage) are not part of the Tauri app; do not edit them.
 - `docs/` holds the Linux baseline, release/key-custody guide, and screenshots.
 
 ## Data and security constraints
@@ -58,8 +73,9 @@ is no server, web UI, or sync backend.
   validated `http`/`https`.
 - Do not weaken crypto, add a passwordless mode, log or stash secrets, embed
   tokens, or broaden Tauri capabilities/CSP without updating tests and docs.
-  README, SECURITY.md, and CONTRIBUTING.md contain user-facing constraints that
-  changes may need to update.
+  Keep `plugins.updater.requireSignedVersion` true and never commit signing
+  keys. README, SECURITY.md, and CONTRIBUTING.md contain user-facing constraints
+  that changes may need to update.
 - Any UI change must follow the project's impeccable design system guidance
   (`.agents/skills/impeccable/`), preserve `dir="auto"` for RTL/Persian input,
   and pass the responsive/frontend tests.

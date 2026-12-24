@@ -11,13 +11,47 @@ custody.
 
 ![VaultPass unlock screen](docs/screenshots/auth.png)
 
-## Screenshots
+## Download and install
 
-| Main menu | Manage credentials |
-| --- | --- |
-| ![Main menu](docs/screenshots/main.png) | ![Manage credentials](docs/screenshots/manage.png) |
-| **About and updates** | **Unlock screen** |
-| ![About VaultPass](docs/screenshots/about.png) | ![Unlock screen](docs/screenshots/auth.png) |
+Get the latest signed build from the
+[Releases page](https://github.com/AradPilevarJavid/VaultPass/releases/latest).
+Replace `0.1.1` below with the version you downloaded.
+
+### AppImage (recommended)
+
+The AppImage is the primary artifact and supports in-app updates. Each release
+also includes a `.sig` minisign signature; verify it against the public key in
+`desktop/src-tauri/tauri.conf.json` before running it.
+
+```bash
+chmod +x VaultPass_0.1.1_amd64.AppImage
+./VaultPass_0.1.1_amd64.AppImage
+```
+
+No system installation is required. Keep the AppImage in a writable location so
+the updater can replace it.
+
+### Debian package (optional)
+
+The `.deb` package is available for Debian and Ubuntu systems. It does not use
+the in-app updater; update it with your package manager.
+
+```bash
+sudo apt install ./VaultPass_0.1.1_amd64.deb
+```
+
+## Requirements
+
+**Runtime:** Linux x86_64, an X11 or Wayland desktop session, GTK 3, and
+WebKitGTK 4.1. See [Linux build and runtime baseline](docs/linux-build.md) for
+distribution package names.
+
+**Development:** Rust stable with `rustfmt` and `clippy`, Node.js 22, npm, and
+the Linux build dependencies listed in
+[Linux build and runtime baseline](docs/linux-build.md).
+
+Windows and macOS release artifacts are not part of v1. The vault path and file
+format are portable for future platform support.
 
 ## Features
 
@@ -41,45 +75,11 @@ custody.
 - **Keyboard-friendly desktop UI.** Forms support Tab, Shift+Tab, Enter, and
   Escape.
 
-## Download and install
+## Screenshots
 
-Get the latest signed build from the
-[Releases page](https://github.com/AradPilevarJavid/VaultPass/releases/latest).
-
-### AppImage (recommended)
-
-The AppImage is the primary artifact and supports in-app updates. Each release
-also includes a `.sig` signature file.
-
-```bash
-chmod +x VaultPass_0.1.1_amd64.AppImage
-./VaultPass_0.1.1_amd64.AppImage
-```
-
-No system installation is required. Keep the AppImage in a writable location
-so the updater can replace it.
-
-### Debian package (optional)
-
-The `.deb` package is available for Debian and Ubuntu systems. It does not use
-the in-app updater; update it with your package manager.
-
-```bash
-sudo apt install ./VaultPass_0.1.1_amd64.deb
-```
-
-## Requirements
-
-**Runtime:** Linux x86_64, an X11 or Wayland desktop session, GTK 3, and
-WebKitGTK 4.1. See [Linux build and runtime baseline](docs/linux-build.md) for
-distribution package names.
-
-**Development:** Rust stable with `rustfmt` and `clippy`, Node.js 22, npm, and
-the Linux build dependencies listed in
-[Linux build and runtime baseline](docs/linux-build.md).
-
-Windows and macOS release artifacts are not part of v1. The vault path and file
-format are portable for future platform support.
+| Main menu | Manage credentials | About and updates |
+| --- | --- | --- |
+| ![Main menu](docs/screenshots/main.png) | ![Manage credentials](docs/screenshots/manage.png) | ![About VaultPass](docs/screenshots/about.png) |
 
 ## First launch and everyday use
 
@@ -122,12 +122,17 @@ permissions, independent of the process umask. Back up the whole vault directory
 while VaultPass is closed, and protect the backup as carefully as the original.
 Do not share `master.json`, `passwords.json`, or `imported_passwords.json`.
 
+To restore, close VaultPass and copy the directory back. To remove the app,
+delete the AppImage or uninstall the `.deb` with your package manager;
+`~/.vaultpass` is left untouched. Deleting `~/.vaultpass` permanently destroys
+credentials.
+
 ### Migrating from the Python app
 
-Existing vaults need no conversion. The legacy Python/Pygame application has
-been removed from the repository, but it shared the same vault directory and
-file format. Keep a backup before upgrading, and do not run both applications
-against the same vault directory at the same time.
+Existing vaults need no conversion. The legacy Python/Pygame app shared the same
+vault directory and format; packaging leftovers at the repo root are not part of
+the current Tauri app. Keep a backup before upgrading and do not run both apps
+against the same vault directory.
 
 ## Security and limitations
 
@@ -147,12 +152,19 @@ against the same vault directory at the same time.
 - The app does not provide server-side accounts, multi-device sync, remote
   recovery, or a verified secure-memory boundary. Secrets may remain in process
   memory and operating-system-managed resources while in use.
-- Clipboard contents and disk-level encryption are controlled by your operating
-  system and desktop session.
 - VaultPass has not undergone an independent security audit.
 
 Read [SECURITY.md](SECURITY.md) for the full security policy, safe-use guidance,
 and vulnerability reporting steps.
+
+## Troubleshooting
+
+- AppImage fails with a FUSE error: run it with `--appimage-extract-and-run` or
+  install your distribution's FUSE package.
+- Startup fails on missing libraries: install the runtime packages from
+  [Linux build and runtime baseline](docs/linux-build.md).
+- Unreadable vault data: stop, copy `~/.vaultpass` somewhere safe, and only then
+  try a backup or an older compatible version.
 
 ## Updates
 
@@ -247,7 +259,6 @@ desktop/
   package.json
 docs/                           Linux build guide, release guide, screenshots
 fixtures/                       Frozen synthetic compatibility fixtures
-PRODUCT.md                      Product scope, constraints, and brand commitments
 ```
 
 ## Documentation and community
@@ -255,6 +266,7 @@ PRODUCT.md                      Product scope, constraints, and brand commitment
 - [Linux build and runtime baseline](docs/linux-build.md)
 - [Linux releases and signed updates](docs/release.md)
 - [Security policy](SECURITY.md)
+- [Product scope](PRODUCT.md) and [roadmap](ROADMAP.md)
 - [Contributing guide](CONTRIBUTING.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [MIT License](LICENSE)
