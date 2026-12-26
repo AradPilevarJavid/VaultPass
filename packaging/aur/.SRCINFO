@@ -1,0 +1,22 @@
+pkgbase = vaultpass
+	pkgdesc = Local-only encrypted password manager
+	pkgver = 0.1.1
+	pkgrel = 1
+	url = https://github.com/AradPilevarJavid/VaultPass
+	arch = x86_64
+	license = MIT
+	makedepends = base-devel
+	makedepends = nodejs
+	makedepends = npm
+	makedepends = rust
+	depends = gtk3
+	depends = webkit2gtk-4.1
+	depends = librsvg
+	depends = libayatana-appindicator
+	depends = hicolor-icon-theme
+	source = VaultPass-0.1.1.tar.gz::https://github.com/AradPilevarJavid/VaultPass/archive/refs/tags/v0.1.1.tar.gz
+	source = vaultpass.desktop
+	sha256sums = caad624a07c037aaa4404b369d477f6360859e43dd598892f7c831bf03339549
+	sha256sums = bad617038101d2d5646fee7f50c8fc15810521c3fcb6ccc15cb71a9d960de28e
+
+pkgname = vaultpass

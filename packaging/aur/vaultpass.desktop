@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=VaultPass
+GenericName=Password Manager
+Comment=Local-only encrypted password manager
+Exec=vaultpass
+Icon=vaultpass
+Terminal=false
+Categories=Utility;Security;
+Keywords=password;manager;vault;credentials;

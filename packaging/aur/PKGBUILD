@@ -1,0 +1,32 @@
+# Maintainer: Arad Pilevar Javid <vaultpass.arad@gmail.com>
+pkgname=vaultpass
+pkgver=0.1.1
+pkgrel=1
+pkgdesc="Local-only encrypted password manager"
+arch=('x86_64')
+url="https://github.com/AradPilevarJavid/VaultPass"
+license=('MIT')
+depends=('gtk3' 'webkit2gtk-4.1' 'librsvg' 'libayatana-appindicator' 'hicolor-icon-theme')
+makedepends=('base-devel' 'nodejs' 'npm' 'rust')
+source=("VaultPass-$pkgver.tar.gz::https://github.com/AradPilevarJavid/VaultPass/archive/refs/tags/v$pkgver.tar.gz"
+        "vaultpass.desktop")
+sha256sums=('caad624a07c037aaa4404b369d477f6360859e43dd598892f7c831bf03339549'
+            'bad617038101d2d5646fee7f50c8fc15810521c3fcb6ccc15cb71a9d960de28e')
+
+build() {
+  cd "VaultPass-$pkgver/desktop"
+  npm ci --no-audit --no-fund
+  # Arch packages update through pacman, so do not sign AppImage update artifacts.
+  npm run tauri -- build --no-bundle --config '{"bundle":{"createUpdaterArtifacts":false}}'
+}
+
+package() {
+  cd "VaultPass-$pkgver"
+  install -Dm755 desktop/src-tauri/target/release/vaultpass "$pkgdir/usr/bin/vaultpass"
+  install -Dm644 "$srcdir/vaultpass.desktop" "$pkgdir/usr/share/applications/vaultpass.desktop"
+  install -Dm644 desktop/src-tauri/icons/32x32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/vaultpass.png"
+  install -Dm644 desktop/src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/vaultpass.png"
+  install -Dm644 desktop/src-tauri/icons/128x128@2x.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/vaultpass.png"
+  install -Dm644 desktop/src-tauri/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/vaultpass.png"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

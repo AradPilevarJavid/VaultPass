@@ -49,6 +49,8 @@ be re-signed before users can update from them.
 
 1. Bump the version in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`,
    `desktop/src-tauri/tauri.conf.json`, and the version text shown in the UI.
+   Also update `pkgver`, `pkgrel`, the source tarball checksum, and `.SRCINFO`
+   in `packaging/aur/`.
 2. Run the verification commands in `docs/linux-build.md`.
 3. Commit the version bump and tag it: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. The `Release` workflow (`.github/workflows/release.yml`) builds, signs, and
@@ -79,3 +81,16 @@ These checks require a Linux desktop session with X11 and Wayland.
 4. Repeat on X11 and Wayland.
 5. Install the `.deb` and confirm it runs and updates through the package
    manager.
+
+## Arch Linux (AUR)
+
+`packaging/aur/` holds the source `PKGBUILD`, the `.desktop` menu entry, and
+`.SRCINFO` for the `vaultpass` AUR package. The package builds the app with
+`--no-bundle` and installs the binary, icons, and menu entry under `/usr`. It
+does not sign or install AppImage update artifacts, because Arch users update
+through `pacman`.
+
+To publish a release to the AUR, copy `PKGBUILD` and `.SRCINFO` from
+`packaging/aur/` into a clone of `ssh://aur@aur.archlinux.org/vaultpass.git` and
+push it after the GitHub release tag exists. The source tarball URL must resolve
+and its checksum must match before you push.

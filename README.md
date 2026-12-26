@@ -40,6 +40,12 @@ the in-app updater; update it with your package manager.
 sudo apt install ./VaultPass_0.1.1_amd64.deb
 ```
 
+### Arch Linux (AUR)
+
+The `vaultpass` AUR package builds from the release source tag. It installs a
+menu entry and updates through `pacman`, so the in-app updater does not apply.
+The `PKGBUILD` is in `packaging/aur/`.
+
 ## Requirements
 
 **Runtime:** Linux x86_64, an X11 or Wayland desktop session, GTK 3, and
