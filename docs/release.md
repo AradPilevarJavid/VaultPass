@@ -4,6 +4,12 @@ VaultPass v1 ships a signed AppImage as the primary release artifact and an
 optional `.deb` package. Release artifacts and the Tauri update manifest
 (`latest.json`) are published to public GitHub Releases.
 
+Tauri generates the `.desktop` menu entry from `desktop/src-tauri/tauri.conf.json`
+and includes it inside the AppImage. Copying the AppImage to disk does not add
+it to the desktop application menu. To get a menu entry, install an AppImage
+integration helper such as AppImageLauncher, or install the `.deb` package,
+which places the `.desktop` file in `/usr/share/applications`.
+
 ## Update signing keys
 
 Tauri uses a minisign keypair to sign AppImage updates.
